@@ -110,7 +110,7 @@ jobs:
           if [ -f "$BIN.exe" ]; then cp "$BIN.exe" dist/; else cp "$BIN" dist/; fi
           cp README.md LICENSE dist/
           tar -czf "NexusLink-${VERSION}-${{ matrix.name }}-cli.tar.gz" -C dist .
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: NexusLink-${{ env.VERSION }}-${{ matrix.name }}-cli
           path: NexusLink-${{ env.VERSION }}-${{ matrix.name }}-cli.tar.gz
@@ -164,7 +164,7 @@ jobs:
           }
       - name: 诊断 · 上传 Gradle 日志
         if: failure()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: android-gradle-log
           path: android/gradle.log
@@ -189,7 +189,7 @@ jobs:
           done
           rm -f out/from-gradle.apk out/unsigned-*.apk out/aligned-*.apk out/debug.keystore
           ls -lh out/*.apk
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: NexusLink-${{ env.VERSION }}-android
           path: out/*.apk
@@ -310,7 +310,7 @@ jobs:
             mv "dist/NexusLink-${VERSION}-${arch}.AppImage.zsync" "dist/NexusLink-${VERSION}-linux-${arch}.AppImage.zsync"
           fi
           ls -lh dist
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: NexusLink-${{ env.VERSION }}-linux-${{ matrix.arch }}-desktop
           path: dist/*
@@ -373,7 +373,7 @@ jobs:
           set -e
           f=$(ls target/package/*-setup.exe | head -1)
           mv "$f" "NexusLink-${VERSION}-windows-${{ matrix.arch }}-setup.exe"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: NexusLink-${{ env.VERSION }}-windows-${{ matrix.arch }}-setup
           path: NexusLink-${{ env.VERSION }}-windows-${{ matrix.arch }}-setup.exe
@@ -451,7 +451,7 @@ jobs:
             report_tail dmg.log
             exit 1
           }
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: NexusLink-${{ env.VERSION }}-macos-universal
           path: dist/NexusLink-${{ env.VERSION }}-macos-universal.dmg

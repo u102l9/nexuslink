@@ -145,7 +145,7 @@ jobs:
         with:
           cmdline-tools-version: "16111833"
           packages: "platforms;android-37.1 ndk;30.0.16248370 build-tools;36.0.0"
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: false
       - name: 打包 · 安卓单测与未签名 APK（一次 Gradle）

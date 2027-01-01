@@ -254,11 +254,11 @@ jobs:
           chmod +x /tmp/appimagetool
           sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
           echo "APPIMAGE_RUNTIME=/tmp/runtime-$ARCH" >> "$GITHUB_ENV"
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/ffmpeg-sources
           key: ffmpeg-sources-${{ hashFiles('desktop/packaging/linux/build-ffmpeg-backends.sh') }}
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/layer-shell-qt
           key: layer-shell-qt-source-${{ hashFiles('desktop/packaging/linux/build-layer-shell-qt.sh') }}
@@ -404,7 +404,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: desktop-macos
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/rust-*
           key: macos-rust-targets-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('core/**/*.rs') }}

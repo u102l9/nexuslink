@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Additional permission: LICENSES/APP-STORE-EXCEPTION.md
+name: Install Qt
+description: >-
+  Restores Qt from this repository's cache, or downloads it on a miss, with
+  aqtinstall and its Python packages pinned and every file checked against
+  Qt's own checksums (.github/scripts/install_qt.py). GitHub drops the least
+  used caches over 10 GB, so any run may have to download it. On Linux the job
+  installs Qt's system libraries itself, with its other packages.
+
+inputs:
+  version:
+    description: Qt version
+    required: true
+  host:
+    description: aqtinstall host (windows, mac, linux, linux_arm64)
+    required: true
+  arch:
+    description: aqtinstall arch (win64_msvc2022_64, clang_64, linux_gcc_64, ...)
+    required: true
+  save:
+    description: Save Qt to the cache after a miss ("true" for pushes to main only, so other runs don't fill the cache)
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Where Qt goes
+      id: where
+      shell: bash
+      env:
+        ARCH: ${{ inputs.arch }}
+      run: |
+        dir="$RUNNER_WORKSPACE/Qt"
+        if [ "$RUNNER_OS" = Windows ]; then dir=$(cygpath -w "$dir"); fi
+        echo "dir=$dir" >> "$GITHUB_OUTPUT"
+        # Qt for Windows ARM64 runs its tools from the x64 one: that part comes
+        # from the x64 jobs' cache, and only the ARM64 part is downloaded.
+        case "$ARCH" in *_cross_compiled) echo "cached=win64_msvc2022_64" ;; *) echo "cached=$ARCH" ;; esac >> "$GITHUB_OUTPUT"
+    - name: Restore Qt
+      id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ steps.where.outputs.dir }}
+        key: qt-${{ inputs.version }}-${{ inputs.host }}-${{ steps.where.outputs.cached }}-v2
+    # The version the hashes in requirements.txt are for. Not on PATH: the
+    # build's own scripts keep the runner's Python.
+    - name: Python for aqtinstall
+      id: python
+      if: steps.cache.outputs.cache-hit != 'true' || steps.where.outputs.cached != inputs.arch
+      uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+      with:
+        python-version: "3.14"
+        update-environment: false
+    - name: Download Qt
+      if: steps.cache.outputs.cache-hit != 'true' || steps.where.outputs.cached != inputs.arch
+      shell: bash
+      env:
+        # Qt 6.12's repository layout needs a newer aqtinstall than the last release.
+        AQT_COMMIT: 5a49f2b391ae8ee1d3c0dd87f8b33c1d49a4deb7
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        ACTION: ${{ github.action_path }}
+        QT_DIR: ${{ steps.where.outputs.dir }}
+        VERSION: ${{ inputs.version }}
+        HOST: ${{ inputs.host }}
+        ARCH: ${{ inputs.arch }}
+      run: |
+        set -euo pipefail
+        native() { if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$1"; else printf '%s\n' "$1"; fi; }
+        posix() { if [ "$RUNNER_OS" = Windows ]; then cygpath -u "$1"; else printf '%s\n' "$1"; fi; }
+        # Servers have bad moments; what arrives is checked each time.
+        retry() { for wait in 5 20 60; do "$@" && return; sleep "$wait"; done; "$@"; }
+        action=$(posix "$ACTION")
+        python=$(posix "$PYTHON")
+        # Where this Python keeps its library, as setup-python would set for the job.
+        if [ "$RUNNER_OS" = Linux ]; then export LD_LIBRARY_PATH="$(dirname "$python")/../lib"; fi
+        work="$(posix "$RUNNER_TEMP")/aqt"
+        rm -rf "$work"
+        mkdir -p "$work"
+
+        # By commit, and run from its source: nothing is built or installed.
+        git init -q "$work/source"
+        retry git -C "$work/source" fetch -q --depth 1 https://github.com/miurahr/aqtinstall.git "$AQT_COMMIT"
+        git -C "$work/source" checkout -q FETCH_HEAD
+        [ "$(git -C "$work/source" rev-parse HEAD)" = "$AQT_COMMIT" ]
+
+        retry "$python" -m pip install --disable-pip-version-check --quiet --upgrade --target "$(native "$work/packages")" \
+          --require-hashes --only-binary :all: --no-deps -r "$(native "$action/requirements.txt")"
+
+        separator=:
+        if [ "$RUNNER_OS" = Windows ]; then separator=";"; fi
+        export PYTHONPATH="$(native "$work/source")$separator$(native "$work/packages")"
+        script=$(native "$action/../../scripts/install_qt.py")
+        cd "$work"
+        # --autodesktop adds the x64 Qt to the ARM64 one when it isn't there yet.
+        retry "$python" "$script" install-qt "$HOST" desktop "$VERSION" "$ARCH" --autodesktop --outputdir "$QT_DIR"
+        cd - > /dev/null
+        rm -rf "$work"
+    - name: Set up Qt
+      shell: bash
+      env:
+        QT_DIR: ${{ steps.where.outputs.dir }}
+        VERSION: ${{ inputs.version }}
+        HOST: ${{ inputs.host }}
+        ARCH: ${{ inputs.arch }}
+      run: |
+        set -euo pipefail
+        # aqtinstall's directory for each arch.
+        case "$HOST:$ARCH" in
+          linux*:linux_*) arch_dir=${ARCH#linux_} ;;
+          mac:clang_64) arch_dir=macos ;;
+          windows*:win64_msvc*_cross_compiled) arch_dir=${ARCH#win64_}; arch_dir=${arch_dir%_cross_compiled} ;;
+          windows*:win64_msvc*) arch_dir=${ARCH#win64_} ;;
+          *) echo "::error::No Qt directory known for $HOST $ARCH"; exit 1 ;;
+        esac
+        native() { if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$1"; else printf '%s\n' "$1"; fi; }
+        root=$QT_DIR
+        if [ "$RUNNER_OS" = Windows ]; then root=$(cygpath -u "$root"); fi
+        qt="$root/$VERSION/$arch_dir"
+        if [ ! -d "$qt/bin" ]; then
+          echo "::error::Qt has no $qt/bin"
+          exit 1
+        fi
+        native "$qt/bin" >> "$GITHUB_PATH"
+        {
+          echo "QT_ROOT_DIR=$(native "$qt")"
+          echo "QT_PLUGIN_PATH=$(native "$qt/plugins")"
+          echo "QML2_IMPORT_PATH=$(native "$qt/qml")"
+          if [ "$RUNNER_OS" = Linux ]; then
+            echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$qt/lib"
+          fi
+          if [ "$RUNNER_OS" != Windows ]; then
+            echo "PKG_CONFIG_PATH=${PKG_CONFIG_PATH:+$PKG_CONFIG_PATH:}$qt/lib/pkgconfig"
+          fi
+          # A cross-compiling Qt names the host Qt that runs its tools.
+          if [ -f "$qt/bin/target_qt.conf" ]; then
+            host_prefix=$(sed -n 's/^HostPrefix=[[:space:]]*//p' "$qt/bin/target_qt.conf" | head -n 1 | tr -d '\r' | sed 's/[[:space:]]*$//')
+            if [ -n "$host_prefix" ]; then
+              echo "QT_HOST_PATH=$(native "$(cd "$qt/bin" && cd "$host_prefix" && pwd)")"
+            fi
+          fi
+        } >> "$GITHUB_ENV"
+        echo "Qt is in $(native "$qt")"
+    - name: Save Qt
+      # Not with the ARM64 part in it, which would go under the x64 one's name.
+      if: steps.cache.outputs.cache-hit != 'true' && inputs.save == 'true' && steps.where.outputs.cached == inputs.arch
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ steps.where.outputs.dir }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}

@@ -1,0 +1,490 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# 唯一的工作流：准备工作、全平台打包、发布都在一个文件、一次运行里。
+# 发布只在手动运行并勾选 publish 时执行；版本号不变就替换同版本 Release。
+name: NexusLink 打包
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: '把本次全部产物发布到 Release（同版本号会替换）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  VERSION: 0.0.1
+  QT_VERSION: "6.12.0"
+  # CI compiles the same optimised code with more parallel codegen units and
+  # without thin LTO: those two only change how long linking takes.
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+  CARGO_PROFILE_RELEASE_LTO: "false"
+  CARGO_PROFILE_ANDROID_CODEGEN_UNITS: "16"
+  CARGO_PROFILE_ANDROID_LTO: "false"
+
+jobs:
+  # ---------------- 准备工作（放一起） ----------------
+  prepare:
+    name: 准备 · 源码、工具链、版本、规则测试
+    runs-on: ubuntu-latest
+    steps:
+      - name: 准备 · 拉取源码
+        uses: actions/checkout@v5
+      - name: 准备 · Rust 工具链
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          components: rustfmt, clippy
+      - name: 准备 · 编译缓存
+        uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - name: 准备 · 确认版本号与锁文件一致
+        run: |
+          echo "本次版本 v${VERSION}"
+          cargo metadata --locked --format-version 1 > /dev/null || {
+            echo "::error::Cargo.lock 与 Cargo.toml 不一致，--locked 构建会全部失败"
+            exit 1
+          }
+      - name: 准备 · 清单类名与资源自检
+        run: python3 .github/scripts/check-manifest-classes.py
+      - name: 准备 · 协议与链路规则测试
+        run: |
+          set -o pipefail
+          cargo test -p nexuslink-protocol --lib 2>&1 | tee /tmp/proto.log || {
+            grep -E "^error|error\[|panicked|FAILED|failed" /tmp/proto.log | head -12 | while IFS= read -r l; do echo "::error::$l"; done
+            tail -20 /tmp/proto.log
+            exit 1
+          }
+
+  # ---------------- 打包 · 命令行（全平台） ----------------
+  cli:
+    name: 打包 · CLI (${{ matrix.name }})
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: linux-x86_64, runner: ubuntu-24.04, target: ""}
+          - {name: linux-aarch64, runner: ubuntu-24.04-arm, target: ""}
+          - {name: windows-x64, runner: windows-latest, target: ""}
+          - {name: windows-arm64, runner: windows-latest, target: aarch64-pc-windows-msvc}
+          - {name: macos-arm64, runner: macos-latest, target: aarch64-apple-darwin}
+          - {name: macos-x86_64, runner: macos-latest, target: x86_64-apple-darwin}
+    steps:
+      - uses: actions/checkout@v5
+      - name: 准备 · Rust 工具链与目标
+        shell: bash
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+          if [ -n "${{ matrix.target }}" ]; then rustup target add "${{ matrix.target }}"; fi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+      - name: 打包 · 构建 CLI
+        shell: bash
+        run: |
+          if [ -n "${{ matrix.target }}" ]; then
+            cargo build --release --locked -p nexuslink-cli --target "${{ matrix.target }}"
+            BIN="target/${{ matrix.target }}/release/nexuslink"
+          else
+            cargo build --release --locked -p nexuslink-cli
+            BIN="target/release/nexuslink"
+          fi
+          [ -f "$BIN" ] || [ -f "$BIN.exe" ] || { echo "no CLI binary"; exit 1; }
+          echo "BIN=$BIN" >> "$GITHUB_ENV"
+      - name: 打包 · 生成压缩包
+        shell: bash
+        run: |
+          mkdir -p dist
+          if [ -f "$BIN.exe" ]; then cp "$BIN.exe" dist/; else cp "$BIN" dist/; fi
+          cp README.md LICENSE dist/
+          tar -czf "NexusLink-${VERSION}-${{ matrix.name }}-cli.tar.gz" -C dist .
+      - uses: actions/upload-artifact@v6
+        with:
+          name: NexusLink-${{ env.VERSION }}-${{ matrix.name }}-cli
+          path: NexusLink-${{ env.VERSION }}-${{ matrix.name }}-cli.tar.gz
+          if-no-files-found: error
+
+  # ---------------- 打包 · Android ----------------
+  android:
+    name: 打包 · Android APK
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: 准备 · 版本
+        run: bash .github/scripts/set-version.sh "$VERSION"
+      - name: 准备 · Rust 与安卓目标
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+      - name: 准备 · 构建路径
+        run: python3 scripts/build-paths.py
+      - uses: ./.github/actions/install-cargo-ndk
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          cmdline-tools-version: "16111833"
+          packages: "platforms;android-37.1 ndk;30.0.16248370 build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+      - name: 打包 · 安卓单测与未签名 APK（一次 Gradle）
+        working-directory: android
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon testGithubDebugUnitTest assembleGithubRelease \
+            -Pnexuslink.unsigned=true -Pnexuslink.abis=arm64-v8a,armeabi-v7a 2>&1 | tee gradle.log || {
+            { grep -A25 "What went wrong" gradle.log || true; tail -45 gradle.log; } | while IFS= read -r l; do
+              case "$l" in
+                *error:*|*Error:*|*ERROR*|*FAILURE:*|*FAILED*|*What\ went\ wrong*|*Execution\ failed*|*AAPT*) echo "::error::$l" ;;
+                *) echo "$l" ;;
+              esac
+            done
+            exit 1
+          }
+      - name: 诊断 · 上传 Gradle 日志
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-gradle-log
+          path: android/gradle.log
+          if-no-files-found: warn
+      - name: 打包 · 拆分架构并用本地调试密钥签名
+        run: |
+          set -euo pipefail
+          SRC=android/app/build/outputs/apk/github/release/app-github-release-unsigned.apk
+          mkdir -p out
+          keytool -genkeypair -v -keystore out/debug.keystore -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android \
+            -dname "CN=NexusLink, OU=Fork, O=Fork, L=NA, S=NA, C=US"
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          python3 .github/scripts/split-apk.py "$SRC" out/from-gradle.apk universal
+          for variant in armv7 armv8 universal; do
+            python3 .github/scripts/split-apk.py out/from-gradle.apk "out/unsigned-$variant.apk" "$variant"
+            "$BT/zipalign" -f -p 4 "out/unsigned-$variant.apk" "out/aligned-$variant.apk"
+            "$BT/apksigner" sign --ks out/debug.keystore --ks-pass pass:android \
+              --key-pass pass:android --out "out/NexusLink-${VERSION}-android-${variant}.apk" \
+              "out/aligned-$variant.apk"
+            "$BT/apksigner" verify "out/NexusLink-${VERSION}-android-${variant}.apk"
+          done
+          rm -f out/from-gradle.apk out/unsigned-*.apk out/aligned-*.apk out/debug.keystore
+          ls -lh out/*.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: NexusLink-${{ env.VERSION }}-android
+          path: out/*.apk
+          if-no-files-found: error
+
+  # ---------------- 打包 · Linux 桌面安装包 ----------------
+  desktop-linux:
+    name: 打包 · Linux 桌面 (${{ matrix.arch }})
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            qt_host: linux
+            qt_arch: linux_gcc_64
+            appimagetool_sha256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+            runtime_sha256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            qt_host: linux_arm64
+            qt_arch: linux_gcc_arm64
+            appimagetool_sha256: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+            runtime_sha256: 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
+    steps:
+      - uses: actions/checkout@v5
+      - name: 准备 · 版本
+        run: bash .github/scripts/set-version.sh "$VERSION"
+      - name: 准备 · Rust 工具链
+        run: rustup toolchain install 1.100.0 --profile minimal && rustup default 1.100.0
+      - name: 准备 · 构建路径
+        run: python3 scripts/build-paths.py
+      - name: 准备 · 系统依赖
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libgl1-mesa-dev libx11-dev libxcb1-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev libwayland-dev wayland-protocols libfontconfig1-dev libfreetype-dev \
+            libdbus-1-dev libxtst-dev libavcodec-dev libavutil-dev libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev qt6-l10n-tools file desktop-file-utils appstream rpm \
+            libgstreamer-gl1.0-0 libpulse-dev libxcb-glx0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 \
+            libxcb-randr0 libxcb-render-util0 libxcb-render0 libxcb-shape0 libxcb-shm0 libxcb-sync1 \
+            libxcb-util1 libxcb-xfixes0 libxcb-xinerama0 libxcb1 libxkbcommon-x11-0 libxcb-xkb-dev libxcb-cursor0
+      - uses: ./.github/actions/install-qt
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: ${{ matrix.qt_host }}
+          arch: ${{ matrix.qt_arch }}
+      - name: 准备 · appimagetool
+        env:
+          ARCH: ${{ matrix.arch }}
+          APPIMAGETOOL_SHA256: ${{ matrix.appimagetool_sha256 }}
+          RUNTIME_SHA256: ${{ matrix.runtime_sha256 }}
+        run: |
+          curl -fsSL -o /tmp/appimagetool "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage"
+          curl -fsSL -o "/tmp/runtime-$ARCH" "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$ARCH"
+          printf '%s  %s\n' "$APPIMAGETOOL_SHA256" /tmp/appimagetool "$RUNTIME_SHA256" "/tmp/runtime-$ARCH" | sha256sum -c -
+          chmod +x /tmp/appimagetool
+          sudo mv /tmp/appimagetool /usr/local/bin/appimagetool
+          echo "APPIMAGE_RUNTIME=/tmp/runtime-$ARCH" >> "$GITHUB_ENV"
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/ffmpeg-sources
+          key: ffmpeg-sources-${{ hashFiles('desktop/packaging/linux/build-ffmpeg-backends.sh') }}
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/layer-shell-qt
+          key: layer-shell-qt-source-${{ hashFiles('desktop/packaging/linux/build-layer-shell-qt.sh') }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: desktop-linux-${{ matrix.arch }}
+      - name: 打包 · 桌面端与全部 Linux 包
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          FFMPEG_SOURCE_CACHE: ${{ runner.temp }}/ffmpeg-sources
+          LAYER_SHELL_QT_CACHE: ${{ runner.temp }}/layer-shell-qt
+        run: |
+          set -o pipefail
+          report_tail() {
+            local log="$1"
+            tail -60 "$log" | while IFS= read -r l; do
+              case "$l" in
+                *error:*|*Error:*|*ERROR*|*FAILED*|*failed*|*No\ such\ file*|*not\ found*) echo "::error::$l" ;;
+                *) echo "$l" ;;
+              esac
+            done
+          }
+          run_all() {
+          set -e
+          cargo build --release --locked -p nexuslink-desktop -p nexuslink-mcp -p nexuslink-cli
+          bash ./desktop/packaging/linux/build-ffmpeg-backends.sh
+          bash ./desktop/packaging/linux/build-layer-shell-qt.sh
+          bash ./desktop/packaging/linux/build-deb.sh
+          bash ./desktop/packaging/linux/build-rpm.sh
+          bash ./desktop/packaging/linux/build-appimage.sh
+          bash ./desktop/packaging/linux/build-tarball.sh
+          bash ./desktop/packaging/linux/build-cli-tarball.sh "$VERSION"
+          cp desktop/packaging/linux/install.sh dist/install.sh
+          }
+          run_all 2>&1 | tee build.log || {
+            report_tail build.log
+            exit 1
+          }
+      - name: 打包 · 规范 Linux 产物名称
+        run: |
+          set -e
+          arch="${{ matrix.arch }}"
+          deb_arch=amd64; rpm_arch=x86_64
+          if [ "$arch" = aarch64 ]; then deb_arch=arm64; rpm_arch=aarch64; fi
+          mv "dist/nexuslink_${VERSION}_${deb_arch}.deb" "dist/NexusLink-${VERSION}-linux-${arch}.deb"
+          mv "dist/nexuslink-${VERSION}-1.${rpm_arch}.rpm" "dist/NexusLink-${VERSION}-linux-${arch}.rpm"
+          mv "dist/NexusLink-${VERSION}-${arch}.AppImage" "dist/NexusLink-${VERSION}-linux-${arch}.AppImage"
+          if [ -f "dist/NexusLink-${VERSION}-${arch}.AppImage.zsync" ]; then
+            mv "dist/NexusLink-${VERSION}-${arch}.AppImage.zsync" "dist/NexusLink-${VERSION}-linux-${arch}.AppImage.zsync"
+          fi
+          ls -lh dist
+      - uses: actions/upload-artifact@v6
+        with:
+          name: NexusLink-${{ env.VERSION }}-linux-${{ matrix.arch }}-desktop
+          path: dist/*
+          if-no-files-found: error
+
+  # ---------------- 打包 · Windows 安装程序 ----------------
+  desktop-windows:
+    name: 打包 · Windows 安装程序 (${{ matrix.arch }})
+    needs: prepare
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: x64, qt_arch: win64_msvc2022_64, flag: ""}
+          - {arch: arm64, qt_arch: win64_msvc2022_arm64_cross_compiled, flag: "-Arch arm64"}
+    steps:
+      - uses: actions/checkout@v5
+      - name: 准备 · 版本
+        shell: bash
+        run: bash .github/scripts/set-version.sh "$VERSION"
+      - name: 准备 · Rust 与目标
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          if [ "${{ matrix.arch }}" = "arm64" ]; then rustup target add aarch64-pc-windows-msvc; fi
+        shell: bash
+      - name: 准备 · 构建路径
+        run: python3 scripts/build-paths.py
+      - uses: ./.github/actions/install-qt
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          arch: ${{ matrix.qt_arch }}
+      - name: 准备 · NSIS
+        shell: pwsh
+        run: ./scripts/install-nsis.ps1
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: desktop-windows-${{ matrix.arch }}
+      - name: 打包 · 构建安装程序
+        shell: pwsh
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG: limited
+          CARGO_PROFILE_RELEASE_STRIP: none
+        run: |
+          try { ./scripts/package.ps1 ${{ matrix.flag }} *>&1 | Tee-Object -FilePath build.log }
+          catch { Write-Output "::error::$($_.Exception.Message)"; exit 1 }
+          if ($LASTEXITCODE -ne 0) {
+            if (Test-Path build.log) {
+              Get-Content build.log -Tail 45 | ForEach-Object {
+                if ($_ -match 'error|Error|ERROR|FAILED|failed|not found') { Write-Output "::error::$_" } else { Write-Output $_ }
+              }
+            }
+            exit $LASTEXITCODE
+          }
+      - name: 打包 · 规范安装包文件名
+        shell: bash
+        run: |
+          set -e
+          f=$(ls target/package/*-setup.exe | head -1)
+          mv "$f" "NexusLink-${VERSION}-windows-${{ matrix.arch }}-setup.exe"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: NexusLink-${{ env.VERSION }}-windows-${{ matrix.arch }}-setup
+          path: NexusLink-${{ env.VERSION }}-windows-${{ matrix.arch }}-setup.exe
+          if-no-files-found: error
+
+  # ---------------- 打包 · macOS 通用 DMG ----------------
+  desktop-macos:
+    name: 打包 · macOS DMG (universal)
+    needs: prepare
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - name: 准备 · 版本
+        run: bash .github/scripts/set-version.sh "$VERSION"
+      - name: 准备 · Rust 与两个目标
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: 准备 · 构建路径
+        run: python3 scripts/build-paths.py
+      - uses: ./.github/actions/install-qt
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: mac
+          arch: clang_64
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: desktop-macos
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/rust-*
+          key: macos-rust-targets-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('core/**/*.rs') }}
+          restore-keys: macos-rust-targets-
+      - name: 打包 · 两种架构的桌面端
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "14.4"
+        run: |
+          set -e
+          pids=()
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            CARGO_TARGET_DIR="$RUNNER_TEMP/rust-$target" \
+              cargo build --release --locked --target "$target" -p nexuslink-desktop -p nexuslink-mcp &
+            pids+=("$!")
+          done
+          fail=0
+          for p in "${pids[@]}"; do wait "$p" || fail=1; done
+          [ "$fail" -eq 0 ] || { echo "::error::a macOS Rust build failed"; exit 1; }
+          # build-dmg.sh looks for the binaries beside the default target dir.
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            mkdir -p "target/$target/release"
+            cp "$RUNNER_TEMP/rust-$target/$target/release/nexuslink-desktop" "target/$target/release/"
+            src="$RUNNER_TEMP/rust-$target/$target/release/nexuslink-agent"
+            [ ! -f "$src" ] || cp "$src" "target/$target/release/"
+          done
+      - name: 打包 · 暂存通用 app 并生成 DMG
+        run: |
+          set -o pipefail
+          report_tail() {
+            local log="$1"
+            tail -60 "$log" | while IFS= read -r l; do
+              case "$l" in
+                *error:*|*Error:*|*ERROR*|*FAILED*|*failed*|*No\ such\ file*|*not\ found*) echo "::error::$l" ;;
+                *) echo "$l" ;;
+              esac
+            done
+          }
+          run_all() {
+          set -e
+          PREPARE_BUNDLE="$RUNNER_TEMP/NexusLink.app" bash desktop/packaging/macos/build-dmg.sh
+          SIGN_BUNDLE="$RUNNER_TEMP/NexusLink.app" bash desktop/packaging/macos/build-dmg.sh
+          }
+          run_all 2>&1 | tee dmg.log || {
+            report_tail dmg.log
+            exit 1
+          }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: NexusLink-${{ env.VERSION }}-macos-universal
+          path: dist/NexusLink-${{ env.VERSION }}-macos-universal.dmg
+          if-no-files-found: error
+
+  # ---------------- 发布（仅手动指定） ----------------
+  publish:
+    name: 发布 · 替换同版本 Release
+    if: ${{ inputs.publish == true }}
+    needs: [cli, android, desktop-linux, desktop-windows, desktop-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          path: all
+      - name: 发布 · 汇总全部平台的产物
+        run: |
+          mkdir -p release
+          find all -type f -exec cp -n {} release/ \;
+          (cd release && rm -f SHA256SUMS.txt && sha256sum * > SHA256SUMS.txt)
+          sed "s/@VERSION@/${VERSION}/g" .github/RELEASE_NOTES.md > release-notes.md
+          echo "=== 本次发布的产物 ==="
+          ls -lh release
+      - name: 发布 · 替换同版本 Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "替换已有的 $TAG"
+            gh release delete "$TAG" --yes --cleanup-tag
+          fi
+          gh release create "$TAG" release/* \
+            --title "NexusLink ${TAG}" \
+            --notes-file release-notes.md

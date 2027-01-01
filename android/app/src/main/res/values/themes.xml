@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Additional permission: LICENSES/APP-STORE-EXCEPTION.md -->
+<resources>
+    <!-- The window behind Compose; Compose draws the real theme. -->
+    <style name="Theme.NexusLink" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Screens that show only a sheet, a question or nothing at all over another app. The
+         system's theme is older than see-through bars: without these the status bar turns into
+         a black strip, also for the moment such a screen shows nothing (#1657, #1672). -->
+    <style name="Theme.NexusLink.Overlay" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

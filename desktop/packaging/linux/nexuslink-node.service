@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Additional permission: LICENSES/APP-STORE-EXCEPTION.md
+# NexusLink on a computer without a screen, as your own user (#731):
+#   systemctl --user enable --now nexuslink-node
+# To keep it running while you're logged out: loginctl enable-linger "$USER"
+# Settings: ~/.config/nexuslink/node.toml (docs/guide/headless.md).
+[Unit]
+Description=NexusLink headless node
+Documentation=https://github.com/u102l9/nexuslink/blob/main/docs/guide/headless.md
+
+[Service]
+ExecStart=/usr/bin/nexuslink daemon
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+# What it writes (received files, the clipboard file) is yours only.
+UMask=0077
+
+[Install]
+WantedBy=default.target

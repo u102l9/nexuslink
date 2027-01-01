@@ -1,0 +1,41 @@
+# The report service. Deploy guide: README.md.
+name = "nexuslink-reports"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+routes = [{ pattern = "reports.nexuslink.invalid", custom_domain = true }]
+
+[vars]
+REPO = "u102l9/nexuslink"
+GITHUB_APP_ID = "5845100"
+GITHUB_INSTALLATION = "183952957"
+POW_BITS = "20"
+DAILY_ISSUES = "50"
+SENDER_DAILY = "5"
+# PAUSED isn't here, so a deploy doesn't change it: README.md, "Pausing it".
+# GITHUB_APP_KEY is a secret: `npx wrangler secret put GITHUB_APP_KEY`.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nexuslink-reports"
+database_id = "d6989e74-8119-42cf-892e-915d0ae23742"
+migrations_dir = "migrations"
+
+# Far more than any request or sweep takes (a few milliseconds): it only stops one
+# that's stuck. Needs the Workers Paid plan.
+[limits]
+cpu_ms = 5000
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+# Only what the code logs (failures, with no address or report text). Cloudflare's
+# per-request invocation logs carry request details, the sender's address
+# among them, which the service doesn't keep.
+[observability.logs]
+invocation_logs = false

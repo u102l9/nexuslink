@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Additional permission: LICENSES/APP-STORE-EXCEPTION.md
+package app.nexuslink.android.ui.home
+
+import app.nexuslink.android.core.CoreState
+import app.nexuslink.core.DeviceInfo
+import app.nexuslink.core.DeviceKind
+import app.nexuslink.core.Event
+import app.nexuslink.core.Link
+import app.nexuslink.core.PairedDevice
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class HomeDeviceCardsTest {
+    private fun paired(id: String, kind: DeviceKind, pairedAt: Long, online: Boolean = false) = PairedDevice(
+        id = id,
+        info = DeviceInfo(id, kind, if (kind == DeviceKind.DESKTOP) "windows" else "android", "1", null, null),
+        pairedAt = pairedAt,
+        link = if (online) lan else Link.Offline(null),
+        canWake = false,
+        reconnect = true,
+    )
+
+    private val lan = Link.Online(relayed = false, usb = false, rttMs = 5u)
+
+    /** Two PCs and two phones, none connected, paired in this order. */
+    private val start = listOf(
+        paired("phone1", DeviceKind.PHONE, 10),
+        paired("pc1", DeviceKind.DESKTOP, 20),
+        paired("tablet", DeviceKind.TABLET, 30),
+        paired("pc2", DeviceKind.DESKTOP, 40),
+    ).fold(CoreState()) { state, device -> state.reduce(Event.DeviceAdded(device)) }
+
+    private fun CoreState.cards() = homeDeviceCards(devices).map { it.id }
+
+    private fun CoreState.link(id: String, link: Link) = reduce(Event.LinkChanged(id, link))
+
+    @Test
+    fun withNothingConnectedPcsComeFirstInPairingOrder() {
+        assertEquals(listOf("pc1", "pc2", "phone1", "tablet"), start.cards())
+    }
+
+    @Test
+    fun connectedDevicesComeFirstWhateverOrderTheyConnectIn() {
+        var state = start.link("pc2", lan)
+        assertEquals(listOf("pc2", "pc1", "phone1", "tablet"), state.cards())
+        state = state.link("tablet", lan).link("pc1", lan)
+        assertEquals(listOf("pc1", "pc2", "tablet", "phone1"), state.cards())
+        assertEquals(state.cards(), start.link("pc1", lan).link("tablet", lan).link("pc2", lan).cards())
+        assertEquals(start.cards(), state.withDevicesOffline().cards())
+        assertEquals(listOf("pc2", "tablet", "phone1"), state.reduce(Event.DeviceRemoved("pc1")).cards())
+    }
+
+    @Test
+    fun theChosenDeviceShowsWhoeverIsConnected() {
+        val cards = homeDeviceCards(start.link("pc1", lan).devices)
+        assertEquals("pc1", resolveHomeDevice(cards, null)?.id)
+        assertEquals("pc2", resolveHomeDevice(cards, "pc2")?.id)
+    }
+
+    @Test
+    fun savedHomeDeviceSelectionSurvivesEmptyStartupAndReordering() {
+        val cards = homeDeviceCards(start.link("pc1", lan).devices)
+        // Before devices load, the saved choice is not overwritten.
+        assertEquals("pc2", reconcileSelectedHomeDeviceId("pc2", emptyList()))
+        assertEquals(null, resolveHomeDevice(emptyList(), "pc2"))
+
+        // Once devices load, the saved choice wins even when another device is first.
+        assertEquals("pc2", resolveHomeDevice(cards, "pc2")?.id)
+        assertEquals("pc2", reconcileSelectedHomeDeviceId("pc2", cards))
+
+        // Without a saved choice, Home shows the first card and does not overwrite preferences.
+        assertEquals("pc1", resolveHomeDevice(cards, null)?.id)
+        assertEquals(null, reconcileSelectedHomeDeviceId(null, cards))
+
+        // Only when the device list is loaded and the saved ID is truly gone does it fall back.
+        val withoutPc2 = cards.filterNot { it.id == "pc2" }
+        assertEquals("pc1", resolveHomeDevice(withoutPc2, "pc2")?.id)
+        assertEquals("pc1", reconcileSelectedHomeDeviceId("pc2", withoutPc2))
+    }
+}

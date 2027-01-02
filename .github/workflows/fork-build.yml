@@ -70,11 +70,6 @@ jobs:
     needs: prepare
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
-    env:
-      # Two rustc jobs per cargo build: a 4-CPU hosted runner starved at 16
-      # codegen units once lost communication with the server mid-build.
-      CARGO_BUILD_JOBS: "2"
-
     strategy:
       fail-fast: false
       matrix:
@@ -83,11 +78,6 @@ jobs:
           - {name: linux-aarch64, runner: ubuntu-24.04-arm, target: ""}
           - {name: windows-x64, runner: windows-latest, target: ""}
           - {name: windows-arm64, runner: windows-latest, target: aarch64-pc-windows-msvc}
-          # The 3-CPU/7 GB M1 pool (`macos-latest`) is often out of capacity,
-          # which cancels a job before it starts. The 4-CPU/14 GB Intel pool
-          # does these pure Rust cross builds just as well.
-          - {name: macos-arm64, runner: macos-26-intel, target: aarch64-apple-darwin}
-          - {name: macos-x86_64, runner: macos-26-intel, target: x86_64-apple-darwin}
     steps:
       - uses: actions/checkout@v5
       - name: 准备 · Rust 工具链与目标
@@ -132,6 +122,71 @@ jobs:
         with:
           name: NexusLink-${{ env.VERSION }}-${{ matrix.name }}-cli
           path: NexusLink-${{ env.VERSION }}-${{ matrix.name }}-cli.tar.gz
+          if-no-files-found: error
+
+  # Two macOS CLI targets, one runner. Two separate jobs on the crowded
+  # Intel pool meant two long cross-builds competing; capping rustc to 2 jobs
+  # stretched a 10-minute build past 30 minutes, and the hosted runner lost
+  # communication before it finished. Sequentially on one runner both take
+  # about as long as one of the old capped builds, with one cache to restore.
+  cli-macos:
+    name: 打包 · CLI (macos)
+    needs: prepare
+    runs-on: macos-26-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - name: 准备 · Rust 工具链与两个目标
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal
+          rustup default 1.100.0
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-cli
+      - name: 打包 · 两种架构的 CLI
+        run: |
+          set -e
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked -p nexuslink-cli --target "$target"
+            [ -f "target/$target/release/nexuslink" ] || { echo "::error::no CLI binary for $target"; exit 1; }
+          done
+      - name: 打包 · 生成两个压缩包
+        run: |
+          set -e
+          for pair in "aarch64-apple-darwin:macos-arm64" "x86_64-apple-darwin:macos-x86_64"; do
+            target="${pair%%:*}"; name="${pair##*:}"
+            mkdir -p "dist-$name"
+            cp "target/$target/release/nexuslink" README.md LICENSE "dist-$name/"
+            tar -czf "NexusLink-${VERSION}-${name}-cli.tar.gz" -C "dist-$name" .
+          done
+      - uses: actions/upload-artifact@v6
+        id: upload-artifact-7
+        continue-on-error: true
+        with:
+          name: NexusLink-${{ env.VERSION }}-macos-arm64-cli
+          path: NexusLink-${{ env.VERSION }}-macos-arm64-cli.tar.gz
+          if-no-files-found: error
+      - name: 重试上传 arm64 CLI（瞬时网络故障）
+        if: steps.upload-artifact-7.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: NexusLink-${{ env.VERSION }}-macos-arm64-cli
+          path: NexusLink-${{ env.VERSION }}-macos-arm64-cli.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        id: upload-artifact-8
+        continue-on-error: true
+        with:
+          name: NexusLink-${{ env.VERSION }}-macos-x86_64-cli
+          path: NexusLink-${{ env.VERSION }}-macos-x86_64-cli.tar.gz
+          if-no-files-found: error
+      - name: 重试上传 x86_64 CLI（瞬时网络故障）
+        if: steps.upload-artifact-8.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: NexusLink-${{ env.VERSION }}-macos-x86_64-cli
+          path: NexusLink-${{ env.VERSION }}-macos-x86_64-cli.tar.gz
           if-no-files-found: error
 
   # ---------------- 打包 · Android ----------------
@@ -477,7 +532,6 @@ jobs:
       - name: 打包 · 两种架构的桌面端
         env:
           MACOSX_DEPLOYMENT_TARGET: "14.4"
-          CARGO_BUILD_JOBS: "2"
         run: |
           set -e
           pids=()
@@ -539,14 +593,14 @@ jobs:
     # always() so a parked macOS DMG job doesn't skip the release; the check
     # below makes sure every job that did run succeeded.
     if: ${{ always() && inputs.publish == true }}
-    needs: [cli, android, desktop-linux, desktop-windows, desktop-macos]
+    needs: [cli, cli-macos, android, desktop-linux, desktop-windows, desktop-macos]
     runs-on: ubuntu-latest
     steps:
       - name: 发布 · 确认打包结果
         run: |
-          for result in "${{ needs.cli.result }}" "${{ needs.android.result }}" \
-                        "${{ needs['desktop-linux'].result }}" "${{ needs['desktop-windows'].result }}" \
-                        "${{ needs['desktop-macos'].result }}"; do
+          for result in "${{ needs.cli.result }}" "${{ needs['cli-macos'].result }}" \
+                        "${{ needs.android.result }}" "${{ needs['desktop-linux'].result }}" \
+                        "${{ needs['desktop-windows'].result }}" "${{ needs['desktop-macos'].result }}"; do
             case "$result" in success|skipped) ;; *) echo "::error::打包未完成: $result"; exit 1 ;; esac
           done
       - uses: actions/checkout@v5

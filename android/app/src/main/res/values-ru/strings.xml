@@ -2642,4 +2642,10 @@
     <string name="wifi_copied_back">Пароль скопирован. Он исчезнет из буфера обмена, когда вы снова откроете NexusLink.</string>
     <string name="wifi_not_copied">Не удалось скопировать пароль.</string>
     <string name="wifi_pick_it">Выберите %1$s в настройках Wi-Fi.</string>
+    <string name="link_mode_group">Connection</string>
+    <string name="link_mode_public">Public connection</string>
+    <string name="link_mode_public_hint">Direct, IPv6 or relay when the local network can\'t reach it.</string>
+    <string name="link_mode_lan_hint">This device stays on the same Wi-Fi, hotspot or cable.</string>
+    <string name="link_choice_lan">New device: LAN only (tap for public)</string>
+    <string name="link_choice_public">New device: public (tap for LAN only)</string>
 </resources>

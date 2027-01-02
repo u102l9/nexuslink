@@ -624,6 +624,20 @@ private fun PairingActionsFooter(
     onCancel: () -> Unit,
 ) {
     if (pairing == PairingState.Idle) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val core = remember(context) { (context.applicationContext as app.nexuslink.android.NexusLinkApplication).core }
+        var publicLink by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { publicLink = core.newDevicePublic() }
+        TextButton(onClick = {
+            publicLink = !publicLink
+            core.setNewDevicePublic(publicLink)
+        }) {
+            Text(
+                stringResource(
+                    if (publicLink) R.string.link_choice_public else R.string.link_choice_lan
+                )
+            )
+        }
         if (!showing) {
             FilledTonalButton(onClick = onToggleNearby) {
                 Text(stringResource(if (nearby) R.string.action_scan_instead else R.string.action_pair_nearby))

@@ -294,6 +294,10 @@ QtObject {
     function setPhoneToggle(device, id, value) { phoneToggleCalls = phoneToggleCalls.concat([[device, id, value]]) }
     function setProximityCalibrating(deviceId) {}
     function setReconnect(device, on) {}
+    function linkMode(device) { return false }
+    function setLinkMode(device, on) {}
+    function newDevicePublic() { return false }
+    function setNewDevicePublic(on) {}
     function unpair(device) {}
     property string version: "0.1.7"
     property bool startBlockedForTest: false

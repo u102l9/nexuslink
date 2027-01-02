@@ -255,6 +255,23 @@ pub mod qobject {
         #[cxx_name = "setReconnect"]
         fn set_reconnect(self: Pin<&mut AppController>, device: &QString, on: bool);
 
+        /// Whether `device` may use public paths (hole punching / IPv6 / relay)
+        /// instead of the LAN alone. Shown on the device's Settings row.
+        #[qinvokable]
+        #[cxx_name = "linkMode"]
+        fn link_mode(self: &AppController, device: &QString) -> bool;
+        /// Changes one device between LAN only and public, at once.
+        #[qinvokable]
+        #[cxx_name = "setLinkMode"]
+        fn set_link_mode(self: Pin<&mut AppController>, device: &QString, public_link: bool);
+        /// The Add-device screen's LAN / public marker for the next pairing.
+        #[qinvokable]
+        #[cxx_name = "newDevicePublic"]
+        fn new_device_public(self: &AppController) -> bool;
+        #[qinvokable]
+        #[cxx_name = "setNewDevicePublic"]
+        fn set_new_device_public(self: &AppController, public_link: bool);
+
         /// `{ state, limit, action, target, minutes, reason }` for a feature
         /// of a device (see docs/architecture/capabilities.md).
         #[qinvokable]
@@ -1091,7 +1108,37 @@ impl qobject::AppController {
 
     pub fn set_reconnect(self: Pin<&mut Self>, device: &QString, on: bool) {
         let (Some(id), Some(node)) = (super::parse_device(device), core_host::node()) else { return };
-        if let Err(e) = node.set_reconnect(id, on) {
+        // Off the GUI thread: this touches the database and closes a live
+        // session, either of which can wait on the core's locks.
+        core_host::spawn(async move {
+            if let Err(e) = node.set_reconnect(id, on) {
+                show_message(describe(&e));
+            }
+        });
+    }
+
+    pub fn link_mode(&self, device: &QString) -> bool {
+        let (Some(id), Some(node)) = (super::parse_device(device), core_host::node()) else { return false };
+        node.link_is_public(&id)
+    }
+
+    pub fn set_link_mode(self: Pin<&mut Self>, device: &QString, public_link: bool) {
+        let (Some(id), Some(node)) = (super::parse_device(device), core_host::node()) else { return };
+        core_host::spawn(async move {
+            if let Err(e) = node.set_link_public(id, public_link).await {
+                show_message(describe(&e));
+            }
+        });
+    }
+
+    pub fn new_device_public(&self) -> bool {
+        core_host::node().is_some_and(|node| node.new_device_public())
+    }
+
+    pub fn set_new_device_public(&self, public_link: bool) {
+        if let Some(node) = core_host::node()
+            && let Err(e) = node.set_new_device_public(public_link)
+        {
             show_message(describe(&e));
         }
     }

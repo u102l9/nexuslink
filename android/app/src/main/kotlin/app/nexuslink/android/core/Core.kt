@@ -2684,6 +2684,33 @@ class Core(context: Context, private val scope: CoroutineScope) : EventListener 
         runCatching { node?.relaySnapshot() }.getOrNull()
     }
 
+    /** Whether this device may use hole punching, IPv6 or a relay for `pcId`. */
+    suspend fun linkIsPublic(pcId: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching { node?.linkIsPublic(pcId) }.getOrDefault(false) ?: false
+    }
+
+    /** Changes one device between LAN only and public, at once. */
+    fun setLinkPublic(pcId: String, publicLink: Boolean) {
+        scope.launch(Dispatchers.IO) {
+            startJob?.join()
+            runCatching { node?.setLinkPublic(pcId, publicLink) }
+                .onFailure { Log.w(TAG, "set link mode failed", it) }
+        }
+    }
+
+    /** The Add-device screen's marker for the next pairing. */
+    suspend fun newDevicePublic(): Boolean = withContext(Dispatchers.IO) {
+        runCatching { node?.newDevicePublic() }.getOrDefault(false) ?: false
+    }
+
+    fun setNewDevicePublic(publicLink: Boolean) {
+        scope.launch(Dispatchers.IO) {
+            startJob?.join()
+            runCatching { node?.setNewDevicePublic(publicLink) }
+                .onFailure { Log.w(TAG, "set new device mode failed", it) }
+        }
+    }
+
     suspend fun editRelay(url: String, action: RelayEdit): RelayEditResult = withContext(Dispatchers.IO) {
         runCatching { node?.editRelay(url, action) }.getOrNull() ?: RelayEditResult.FAILED
     }

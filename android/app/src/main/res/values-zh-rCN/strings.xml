@@ -1700,7 +1700,7 @@
     <string name="profile_work">工作</string>
     <string name="profile_other">第二资料</string>
 
-    <string name="relay_waiting">正在等待连接服务…</string>
+    <string name="relay_waiting">连接服务尚未就绪。请确认 NexusLink 正在运行，或在设置里把该设备改为“公网连接”。</string>
     <string name="relay_away_hint">开启“通过移动数据连接”后，即可使用已启用的中继服务器。</string>
     <string name="relay_selection_hint">手机使用已开启的中继中最快的一个。中继无法读取它们转发的内容。</string>
     <string name="relay_home">正在使用</string>
@@ -2605,4 +2605,10 @@
     <string name="link_route_holepunch">直连 · UDP 打洞</string>
     <string name="link_route_lan">局域网直连</string>
     <string name="link_route_rtt">%1$s · %2$d ms</string>
+    <string name="link_mode_group">连接方式</string>
+    <string name="link_mode_public">公网连接</string>
+    <string name="link_mode_public_hint">内网够不到时，使用打洞直连、IPv6 或中继。</string>
+    <string name="link_mode_lan_hint">这台设备只走同一 Wi-Fi、热点或数据线。</string>
+    <string name="link_choice_lan">新设备：仅内网（点此改为公网）</string>
+    <string name="link_choice_public">新设备：公网（点此改为仅内网）</string>
 </resources>

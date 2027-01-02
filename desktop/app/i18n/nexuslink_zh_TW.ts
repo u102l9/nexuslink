@@ -30430,6 +30430,38 @@ What it needs
         <source>Go back</source>
         <translation type="vanished">退回</translation>
     </message>
+    <message>
+        <source>New devices connect over</source>
+        <translation>New devices connect over</translation>
+    </message>
+    <message>
+        <source>Local network</source>
+        <translation>Local network</translation>
+    </message>
+    <message>
+        <source>Public (direct, IPv6 or relay)</source>
+        <translation>Public (direct, IPv6 or relay)</translation>
+    </message>
+    <message>
+        <source>Same Wi-Fi, a hotspot or a cable needs the local network only. Public adds hole punching, global IPv6 and a relay as a last resort.</source>
+        <translation>Same Wi-Fi, a hotspot or a cable needs the local network only. Public adds hole punching, global IPv6 and a relay as a last resort.</translation>
+    </message>
+    <message>
+        <source>Public connection</source>
+        <translation>Public connection</translation>
+    </message>
+    <message>
+        <source>Direct, IPv6 or relay when the local network can't reach it.</source>
+        <translation>Direct, IPv6 or relay when the local network can't reach it.</translation>
+    </message>
+    <message>
+        <source>This device stays on the local network or a cable.</source>
+        <translation>This device stays on the local network or a cable.</translation>
+    </message>
+    <message>
+        <source>Public connection for %1</source>
+        <translation>Public connection for %1</translation>
+    </message>
 </context>
 <context>
     <name>SettingsSearch</name>

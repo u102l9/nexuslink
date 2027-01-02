@@ -291,6 +291,63 @@ Item {
             }
         }
 
+        // ---- How the device being added will connect ----
+        // A marker kept for the next pairing; changeable later in Settings.
+        Column {
+            width: parent.width
+            spacing: 8
+            visible: panel.scanning && !panel.compact
+            Txt {
+                width: parent.width
+                role: "bodySmall"
+                muted: true
+                wrapMode: Text.Wrap
+                text: qsTranslate("SettingsPage", "New devices connect over")
+            }
+            Row {
+                id: newDeviceChoice
+                width: parent.width
+                spacing: 8
+                property bool isPublic: AppController.newDevicePublic()
+                readonly property real each: (width - spacing) / 2
+                Button {
+                    id: lanChoice
+                    objectName: "newDeviceLan"
+                    width: parent.each
+                    variant: newDeviceChoice.isPublic ? "outline" : "tonal"
+                    size: "sm"
+                    wraps: true
+                    iconPath: Icons.wifi
+                    text: qsTranslate("SettingsPage", "Local network")
+                    onClicked: {
+                        newDeviceChoice.isPublic = false
+                        AppController.setNewDevicePublic(false)
+                    }
+                }
+                Button {
+                    id: publicChoice
+                    objectName: "newDevicePublic"
+                    width: parent.each
+                    variant: newDeviceChoice.isPublic ? "tonal" : "outline"
+                    size: "sm"
+                    wraps: true
+                    iconPath: Icons.globe
+                    text: qsTranslate("SettingsPage", "Public (direct, IPv6 or relay)")
+                    onClicked: {
+                        newDeviceChoice.isPublic = true
+                        AppController.setNewDevicePublic(true)
+                    }
+                }
+            }
+            Txt {
+                width: parent.width
+                role: "bodySmall"
+                muted: true
+                wrapMode: Text.Wrap
+                text: qsTranslate("SettingsPage", "Same Wi-Fi, a hotspot or a cable needs the local network only. Public adds hole punching, global IPv6 and a relay as a last resort.")
+            }
+        }
+
         // ---- Other ways ----
         // Two of one width and height, whatever the language.
         Row {

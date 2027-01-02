@@ -624,6 +624,31 @@ impl Store {
         })
     }
 
+    /// The choice made on the Add-device screen for the *next* device paired:
+    /// "public" (hole punching / IPv6 / relay) or "LAN only". Kept in `meta`
+    /// so it survives a restart without another schema change.
+    pub fn new_device_public(&self) -> bool {
+        self.with(|c| {
+            c.query_row("SELECT value FROM meta WHERE key = 'new_device_public'", [], |r| {
+                r.get::<_, String>(0)
+            })
+            .optional()
+        })
+        .ok()
+        .flatten()
+        .is_some_and(|v| v == "1")
+    }
+
+    pub fn set_new_device_public(&self, public: bool) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES ('new_device_public', ?1)",
+                [if public { "1" } else { "0" }],
+            )
+        })?;
+        Ok(())
+    }
+
     /// Changes one device's mode. The peer cache is refreshed under the same
     /// connection lock, so the next read sees the new value; re-pairing never
     /// resets it (`upsert_peer_skipping` doesn't write this column).

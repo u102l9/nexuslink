@@ -2733,4 +2733,10 @@
     <string name="wifi_copied_back">비밀번호를 복사했습니다. NexusLink를 다시 열면 클립보드에서 사라집니다.</string>
     <string name="wifi_not_copied">비밀번호를 복사할 수 없습니다.</string>
     <string name="wifi_pick_it">Wi-Fi 설정에서 %1$s을(를) 선택하세요.</string>
+    <string name="link_mode_group">Connection</string>
+    <string name="link_mode_public">Public connection</string>
+    <string name="link_mode_public_hint">Direct, IPv6 or relay when the local network can\'t reach it.</string>
+    <string name="link_mode_lan_hint">This device stays on the same Wi-Fi, hotspot or cable.</string>
+    <string name="link_choice_lan">New device: LAN only (tap for public)</string>
+    <string name="link_choice_public">New device: public (tap for LAN only)</string>
 </resources>

@@ -129,6 +129,27 @@ SettingsSection {
                             }
                         }
                     }
+                    // The LAN / public choice made when adding, changeable at any
+                    // time. Public turns on hole punching, global IPv6 and relays
+                    // for this device only; LAN keeps it on the local network.
+                    ListRow {
+                        id: publicRow
+                        width: parent.width
+                        property bool isPublic: AppController.linkMode(deviceCard.deviceId)
+                        iconPath: StrokeIcons.globe
+                        title: qsTranslate("SettingsPage", "Public connection")
+                        description: publicRow.isPublic
+                            ? qsTranslate("SettingsPage", "Direct, IPv6 or relay when the local network can't reach it.")
+                            : qsTranslate("SettingsPage", "This device stays on the local network or a cable.")
+                        Toggle {
+                            label: qsTranslate("SettingsPage", "Public connection for %1", "%1 is a device name").arg(deviceCard.name)
+                            checked: publicRow.isPublic
+                            onToggled: function(on) {
+                                publicRow.isPublic = on
+                                AppController.setLinkMode(deviceCard.deviceId, on)
+                            }
+                        }
+                    }
                     // Kept in the sidebar, a click away (#873).
                     ListRow {
                         id: railRow

@@ -2605,4 +2605,10 @@
     <string name="link_route_holepunch">直連 · UDP 打洞</string>
     <string name="link_route_lan">區域網路直連</string>
     <string name="link_route_rtt">%1$s · %2$d ms</string>
+    <string name="link_mode_group">连接方式</string>
+    <string name="link_mode_public">公网连接</string>
+    <string name="link_mode_public_hint">内网够不到时，使用打洞直连、IPv6 或中继。</string>
+    <string name="link_mode_lan_hint">这台设备只走同一 Wi-Fi、热点或数据线。</string>
+    <string name="link_choice_lan">新设备：仅内网（点此改为公网）</string>
+    <string name="link_choice_public">新设备：公网（点此改为仅内网）</string>
 </resources>

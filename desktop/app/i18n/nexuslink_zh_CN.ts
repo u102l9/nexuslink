@@ -30430,6 +30430,38 @@ What it needs
         <source>Go back</source>
         <translation type="vanished">退回</translation>
     </message>
+    <message>
+        <source>New devices connect over</source>
+        <translation>新设备连接方式</translation>
+    </message>
+    <message>
+        <source>Local network</source>
+        <translation>仅内网</translation>
+    </message>
+    <message>
+        <source>Public (direct, IPv6 or relay)</source>
+        <translation>公网（直连 / IPv6 / 中继）</translation>
+    </message>
+    <message>
+        <source>Same Wi-Fi, a hotspot or a cable needs the local network only. Public adds hole punching, global IPv6 and a relay as a last resort.</source>
+        <translation>同一 Wi-Fi、热点或数据线只需内网。公网会依次尝试打洞、全局 IPv6 直连，最后才用中继。</translation>
+    </message>
+    <message>
+        <source>Public connection</source>
+        <translation>公网连接</translation>
+    </message>
+    <message>
+        <source>Direct, IPv6 or relay when the local network can't reach it.</source>
+        <translation>内网够不到时，使用打洞直连、IPv6 或中继。</translation>
+    </message>
+    <message>
+        <source>This device stays on the local network or a cable.</source>
+        <translation>这台设备只走内网或数据线。</translation>
+    </message>
+    <message>
+        <source>Public connection for %1</source>
+        <translation>%1 的公网连接</translation>
+    </message>
 </context>
 <context>
     <name>SettingsSearch</name>

@@ -400,6 +400,27 @@ impl NexusLinkNode {
         self.node.set_away_mode(enabled);
     }
 
+    /// Whether `peer` may use public paths (hole punching / IPv6 / relay).
+    pub fn link_is_public(&self, peer: String) -> bool {
+        parse_id(&peer).is_ok_and(|id| self.node.link_is_public(&id))
+    }
+
+    /// Changes one device between LAN only and public, at once.
+    pub async fn set_link_public(&self, peer: String, public_link: bool) -> Result<()> {
+        let peer = parse_id(&peer)?;
+        let node = self.node.clone();
+        self.run(async move { Ok(node.set_link_public(peer, public_link).await?) }).await
+    }
+
+    /// The Add-device screen's LAN / public marker for the next pairing.
+    pub fn new_device_public(&self) -> bool {
+        self.node.new_device_public()
+    }
+
+    pub fn set_new_device_public(&self, public_link: bool) -> Result<()> {
+        Ok(self.node.set_new_device_public(public_link)?)
+    }
+
     /// Whether only USB connections are allowed.
     pub fn usb_only(&self) -> bool {
         self.node.usb_only()

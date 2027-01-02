@@ -27,6 +27,27 @@ impl Node {
         Ok(())
     }
 
+    /// The two choices the apps show: LAN only, or public (a direct
+    /// hole-punched / global IPv6 path, with the relay as the last resort).
+    /// `Auto` is the public choice: LAN first, then the public paths.
+    pub fn link_is_public(&self, peer: &DeviceId) -> bool {
+        self.shared.link_policy.mode(peer) != LinkMode::LanOnly
+    }
+
+    /// Changes one device between LAN only and public, at once.
+    pub async fn set_link_public(&self, peer: DeviceId, public: bool) -> Result<()> {
+        self.set_link_mode(peer, if public { LinkMode::Auto } else { LinkMode::LanOnly }).await
+    }
+
+    /// What the Add-device screen chose for the next device paired.
+    pub fn new_device_public(&self) -> bool {
+        self.shared.store.new_device_public()
+    }
+
+    pub fn set_new_device_public(&self, public: bool) -> Result<()> {
+        self.shared.store.set_new_device_public(public)
+    }
+
     /// What the Connection Doctor shows: the choice, the active path, the last
     /// good one, and how much each path has carried.
     pub fn link_report(&self, peer: &DeviceId) -> crate::LinkReport {

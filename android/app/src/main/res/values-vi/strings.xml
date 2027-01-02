@@ -2672,4 +2672,10 @@
     <string name="link_route_holepunch">Trực tiếp · xuyên NAT</string>
     <string name="link_route_lan">Trực tiếp trong mạng cục bộ</string>
     <string name="link_route_rtt">%1$s · %2$d ms</string>
+    <string name="link_mode_group">Connection</string>
+    <string name="link_mode_public">Public connection</string>
+    <string name="link_mode_public_hint">Direct, IPv6 or relay when the local network can\'t reach it.</string>
+    <string name="link_mode_lan_hint">This device stays on the same Wi-Fi, hotspot or cable.</string>
+    <string name="link_choice_lan">New device: LAN only (tap for public)</string>
+    <string name="link_choice_public">New device: public (tap for LAN only)</string>
 </resources>

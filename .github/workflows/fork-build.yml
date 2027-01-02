@@ -70,6 +70,11 @@ jobs:
     needs: prepare
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    env:
+      # Two rustc jobs per cargo build: a 4-CPU hosted runner starved at 16
+      # codegen units once lost communication with the server mid-build.
+      CARGO_BUILD_JOBS: "2"
+
     strategy:
       fail-fast: false
       matrix:
@@ -79,10 +84,9 @@ jobs:
           - {name: windows-x64, runner: windows-latest, target: ""}
           - {name: windows-arm64, runner: windows-latest, target: aarch64-pc-windows-msvc}
           # The 3-CPU/7 GB M1 pool (`macos-latest`) is often out of capacity,
-          # which cancels a job before it starts. The Intel pool does these
-          # builds just as well. The arm64 CLI is built by desktop-macos,
-          # beside the aarch64 desktop build on the same warm target dir:
-          # a separate cross-compile job only adds another fragile runner.
+          # which cancels a job before it starts. The 4-CPU/14 GB Intel pool
+          # does these pure Rust cross builds just as well.
+          - {name: macos-arm64, runner: macos-26-intel, target: aarch64-apple-darwin}
           - {name: macos-x86_64, runner: macos-26-intel, target: x86_64-apple-darwin}
     steps:
       - uses: actions/checkout@v5
@@ -432,6 +436,10 @@ jobs:
   # ---------------- 打包 · macOS 通用 DMG ----------------
   desktop-macos:
     name: 打包 · macOS DMG (universal)
+    # Paused for now: set the repository variable ENABLE_MACOS_DMG to 'true'
+    # to turn this job back on. The macOS client's code is built and tested
+    # everywhere else; only the DMG packaging job is parked here.
+    if: ${{ vars.ENABLE_MACOS_DMG == 'true' }}
     needs: prepare
     # `macos-latest` is the 3-CPU/7 GB M1 pool, which is frequently out of
     # capacity: the job then gets cancelled before a runner is even acquired,
@@ -469,17 +477,13 @@ jobs:
       - name: 打包 · 两种架构的桌面端
         env:
           MACOSX_DEPLOYMENT_TARGET: "14.4"
-          # Two cargo builds in parallel, two rustc jobs each: 4 on a 4-CPU
-          # runner. Higher parallelism starved the hosted runner and made it
-          # lose communication with the server mid-build.
           CARGO_BUILD_JOBS: "2"
         run: |
           set -e
           pids=()
           for target in aarch64-apple-darwin x86_64-apple-darwin; do
             CARGO_TARGET_DIR="$RUNNER_TEMP/rust-$target" \
-              cargo build --release --locked --target "$target" \
-              -p nexuslink-desktop -p nexuslink-mcp -p nexuslink-cli &
+              cargo build --release --locked --target "$target" -p nexuslink-desktop -p nexuslink-mcp &
             pids+=("$!")
           done
           fail=0
@@ -513,30 +517,6 @@ jobs:
             report_tail dmg.log
             exit 1
           }
-      - name: 打包 · 生成 macOS arm64 CLI 压缩包
-        run: |
-          set -e
-          BIN="$RUNNER_TEMP/rust-aarch64-apple-darwin/aarch64-apple-darwin/release/nexuslink"
-          [ -f "$BIN" ] || { echo "::error::arm64 CLI binary not found: $BIN"; exit 1; }
-          mkdir -p dist-cli
-          cp "$BIN" README.md LICENSE dist-cli/
-          tar -czf "NexusLink-${VERSION}-macos-arm64-cli.tar.gz" -C dist-cli .
-      - uses: actions/upload-artifact@v6
-        id: upload-artifact-6
-        continue-on-error: true
-        with:
-          name: NexusLink-${{ env.VERSION }}-macos-arm64-cli
-          path: NexusLink-${{ env.VERSION }}-macos-arm64-cli.tar.gz
-          if-no-files-found: error
-
-      - name: 重试上传 arm64 CLI（瞬时网络故障）
-        if: steps.upload-artifact-6.outcome == 'failure'
-        uses: actions/upload-artifact@v6
-        with:
-          name: NexusLink-${{ env.VERSION }}-macos-arm64-cli
-          path: NexusLink-${{ env.VERSION }}-macos-arm64-cli.tar.gz
-          if-no-files-found: error
-
       - uses: actions/upload-artifact@v6
         id: upload-artifact-5
         continue-on-error: true
@@ -556,10 +536,19 @@ jobs:
   # ---------------- 发布（仅手动指定） ----------------
   publish:
     name: 发布 · 替换同版本 Release
-    if: ${{ inputs.publish == true }}
+    # always() so a parked macOS DMG job doesn't skip the release; the check
+    # below makes sure every job that did run succeeded.
+    if: ${{ always() && inputs.publish == true }}
     needs: [cli, android, desktop-linux, desktop-windows, desktop-macos]
     runs-on: ubuntu-latest
     steps:
+      - name: 发布 · 确认打包结果
+        run: |
+          for result in "${{ needs.cli.result }}" "${{ needs.android.result }}" \
+                        "${{ needs['desktop-linux'].result }}" "${{ needs['desktop-windows'].result }}" \
+                        "${{ needs['desktop-macos'].result }}"; do
+            case "$result" in success|skipped) ;; *) echo "::error::打包未完成: $result"; exit 1 ;; esac
+          done
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v7
         with:

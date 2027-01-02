@@ -13,6 +13,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import app.nexuslink.android.ui.kit.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -66,6 +69,25 @@ internal fun DevicePage(
         header = { DeviceHeader(device) },
     ) {
         DeviceAccessGroup(device) { toggle, allowed -> core.setDeviceAccess(device.id, toggle, allowed) }
+
+        // The LAN / public choice made when adding, changeable at any time.
+        SettingsGroup(stringResource(R.string.link_mode_group)) {
+            var publicLink by remember(device.id) { mutableStateOf(false) }
+            LaunchedEffect(device.id) { publicLink = core.linkIsPublic(device.id) }
+            SwitchRow(
+                key = "link.public",
+                title = stringResource(R.string.link_mode_public),
+                hint = stringResource(
+                    if (publicLink) R.string.link_mode_public_hint else R.string.link_mode_lan_hint
+                ),
+                checked = publicLink,
+                icon = NexusIcons.Pref.Connection,
+                onCheckedChange = { on ->
+                    publicLink = on
+                    core.setLinkPublic(device.id, on)
+                },
+            )
+        }
 
         SettingsGroup(stringResource(R.string.settings_device_files)) {
             SwitchRow(

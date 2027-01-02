@@ -144,6 +144,9 @@ pub struct DiagnosticsRust {
     relay_check_busy: bool,
     relay_check_generation: u64,
     relay_check_task: Option<tokio::task::AbortHandle>,
+    /// The last relay snapshot as JSON, filled off the GUI thread.
+    relay_snapshot_cache: std::sync::Arc<std::sync::Mutex<String>>,
+    relay_snapshot_busy: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pc_beacon: QString,
     bluetooth_link_status: QString,
     key_place: QString,
@@ -445,9 +448,36 @@ impl qobject::Diagnostics {
         }
     }
 
+    /// Returns the last snapshot at once and asks for a fresh one in the
+    /// background. Reading the core's relay settings, sessions and database on
+    /// the GUI thread (every 2 s while the sheet is open) could freeze the app
+    /// whenever the core held one of those locks.
     pub fn relay_snapshot(&self) -> QString {
-        let json = core_host::node().and_then(|node| serde_json::to_string(&node.relay_snapshot()).ok());
-        QString::from(json.as_deref().unwrap_or("null"))
+        let cached = self
+            .relay_snapshot_cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        self.queue_relay_snapshot();
+        QString::from(if cached.is_empty() { "null" } else { cached.as_str() })
+    }
+
+    fn queue_relay_snapshot(&self) {
+        use std::sync::atomic::Ordering;
+        if self.relay_snapshot_busy.compare_exchange(false, true, Ordering::Relaxed, Ordering::Relaxed).is_err() {
+            return;
+        }
+        let Some(node) = core_host::node() else {
+            self.relay_snapshot_busy.store(false, Ordering::Relaxed);
+            return;
+        };
+        let cache = self.relay_snapshot_cache.clone();
+        let busy = self.relay_snapshot_busy.clone();
+        core_host::host().runtime.spawn_blocking(move || {
+            let json = serde_json::to_string(&node.relay_snapshot()).unwrap_or_else(|_| "null".into());
+            *cache.lock().unwrap_or_else(|e| e.into_inner()) = json;
+            busy.store(false, Ordering::Relaxed);
+        });
     }
 
     pub fn edit_relay(&self, url: &QString, action: &QString) -> QString {

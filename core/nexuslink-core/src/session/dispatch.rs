@@ -274,8 +274,17 @@ pub(super) async fn handle(
             // The peer changed its per-device link mode: reconsider which path
             // to dial it on, without dropping this session.
             if let Some(mode) = update.link_mode {
-                shared.link_policy.set_mode(&peer, mode);
-                shared.wake_supervisor(&peer);
+                // Both ends of a pairing follow the LAN / public choice made
+                // on either one, and remember it across restarts.
+                if let Err(e) = shared.store.set_link_mode(&peer, mode) {
+                    tracing::warn!(error = %e, "can't save the peer's link mode");
+                }
+                if shared.link_policy.set_mode(&peer, mode) {
+                    if mode.allows_relay() {
+                        shared.enable_relay_fallback();
+                    }
+                    shared.wake_supervisor(&peer);
+                }
             }
             if let Some(on) = update.usb_only {
                 // Never closed for it here: only the device that wants a cable can say whether

@@ -120,8 +120,14 @@ pub(super) async fn bind_endpoint(
     // endpoint that's already bound. PathChoice ranks cable, then any direct
     // path (IPv6 3 ms ahead), then Bluetooth, and a relay last; the admission
     // rules still refuse a non-LAN path until the device is allowed to use it.
-    // Fixed ports are the test harness's loopback setup, not a live network.
-    if ports.is_some() || loopback_only {
+    //
+    // Only the loopback test harness clears them: there, every address is
+    // 127.0.0.1 anyway. A *saved* port is not a loopback setup -- it is the
+    // production port reuse that lets paired devices reconnect where mDNS is
+    // blocked. Clearing IP transports when a port file exists left the endpoint
+    // with no transport at all (Away mode off also means an empty relay map):
+    // no LAN, no hole punching, no IPv6, no relay, on every restart.
+    if loopback_only {
         builder = builder.clear_ip_transports();
     }
     #[cfg(target_os = "linux")]

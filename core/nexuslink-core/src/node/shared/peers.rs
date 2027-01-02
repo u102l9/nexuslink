@@ -263,7 +263,24 @@ impl Shared {
         // separate. All in one step: if storing the new pairing fails, the old one is
         // untouched.
         let online_peers: Vec<DeviceId> = self.live_sessions().into_iter().map(|s| s.peer).collect();
+        let was_paired = self.store.is_paired(&peer).unwrap_or(false);
         let replaced = self.store.upsert_peer_skipping(&peer, &info, account, paired_at, &online_peers)?;
+        // The Add-device screen's LAN / public marker becomes this device's
+        // link mode. Default LAN: same Wi-Fi, hotspot or cable needs nothing
+        // else, and no mobile data is spent until the user says so. Pairing
+        // again keeps a choice the user changed in Settings.
+        if !was_paired {
+            let mode = if self.store.new_device_public() {
+                nexuslink_protocol::link::LinkMode::Auto
+            } else {
+                nexuslink_protocol::link::LinkMode::LanOnly
+            };
+            self.store.set_link_mode(&peer, mode)?;
+            self.link_policy.set_mode(&peer, mode);
+            if mode.allows_relay() {
+                self.enable_relay_fallback();
+            }
+        }
         for old in replaced {
             let _ = self.store.reassign_timeline(&old, &peer);
             let _ = self.store.reassign_send_queue_peer(&old, &peer);

@@ -61,6 +61,10 @@
     <string name="link_hotspot">على نقطة اتصالك</string>
     <string name="link_hotspot_rtt">على نقطة اتصالك · %1$d ملّي ثانية</string>
     <string name="link_bluetooth">على Bluetooth</string>
+    <string name="link_route_ipv6">اتصال IPv6 مباشر</string>
+    <string name="link_route_holepunch">اتصال مباشر عبر ثقب NAT</string>
+    <string name="link_route_lan">اتصال مباشر على الشبكة المحلية</string>
+    <string name="link_route_rtt">%1$s · %2$d ms</string>
     <string name="link_away">متصل عن بُعد</string>
     <string name="link_connecting">جارٍ الاتصال…</string>
     <string name="link_offline_seen">غير متصل · آخر ظهور %1$s</string>

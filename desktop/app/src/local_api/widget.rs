@@ -471,6 +471,7 @@ mod tests {
         let id = DeviceId([1; 32]);
         let mut s = AppState::default();
         s.apply(&NodeEvent::DeviceAdded(PairedDevice {
+            route: String::new(),
             id,
             info: DeviceInfo {
                 name: "Phone".into(),

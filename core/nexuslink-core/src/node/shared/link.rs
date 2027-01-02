@@ -16,7 +16,8 @@ impl Shared {
         })
     }
 
-    /// Whether the policy lets this peer use a relay path at all. Both ends
+    /// Whether the policy lets this peer use a public path at all (a direct
+    /// hole-punched/IPv6 one, or a relay). Both ends
     /// must agree: the side that lost the LAN dials through the relay, and the
     /// other has to accept that session. So every mode that allows a relay
     /// accepts one whenever the relay facility is up; when to *dial* it is
@@ -89,6 +90,39 @@ impl Shared {
             return;
         }
         self.disable_relay_fallback();
+    }
+
+    /// The route label shown on Home (see `PairedDevice::route`). Reads the
+    /// session's selected path: a relay stays a relay, while a direct IP path
+    /// says whether it is on the LAN, a global IPv6 address, or a public
+    /// (hole-punched) IPv4 one.
+    pub(crate) fn link_route(&self, peer: &DeviceId) -> String {
+        let label = |s: &str| s.to_owned();
+        let Some(session) = self.session(peer) else {
+            return match self.link(peer, None) {
+                crate::LinkState::Connecting => label("connecting"),
+                _ => label("offline"),
+            };
+        };
+        match session.shown_path() {
+            crate::ConnectionPath::Relay => label("relay"),
+            crate::ConnectionPath::Usb => label("usb"),
+            crate::ConnectionPath::UsbNetwork => label("usbnet"),
+            crate::ConnectionPath::Bluetooth => label("bluetooth"),
+            crate::ConnectionPath::Lan => match session.selected_direct_addr() {
+                Some(addr) => {
+                    let ip = addr.ip().to_canonical();
+                    if ip.is_ipv6() && !crate::session::is_lan_ip(ip) {
+                        label("ipv6")
+                    } else if !crate::session::is_lan_ip(ip) && !ip.is_loopback() {
+                        label("holepunch")
+                    } else {
+                        label("lan")
+                    }
+                }
+                None => label("lan"),
+            },
+        }
     }
 
     /// One pass of the reconnect loop's path decision. Feeds the pure state
@@ -590,7 +624,7 @@ impl Shared {
                 .addr()
                 .ip_addrs()
                 .copied()
-                .filter(|a| self.away_mode() || self.is_pairing_addr(a.ip()))
+                .filter(|a| self.internet_on() || self.away_mode() || self.is_pairing_addr(a.ip()))
                 .collect();
             if addrs.iter().any(|a| !crate::loopback::is_this_computer(a.ip()))
                 || tokio::time::Instant::now() >= deadline
@@ -610,7 +644,8 @@ impl Shared {
     /// Whether a pairing link may name `ip`: a LAN address, or one of this
     /// device's own interface addresses on a network outside the private
     /// ranges (#774), so a phone there can reach it. Never the outside address
-    /// a relay reports.
+    /// a relay reports. With the internet services on, a global address on one
+    /// of our own networks is a direct candidate too.
     fn is_pairing_addr(&self, ip: std::net::IpAddr) -> bool {
         crate::session::is_lan_ip(ip)
             || self.own_networks().iter().any(|net| {

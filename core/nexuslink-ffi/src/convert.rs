@@ -201,6 +201,7 @@ impl From<core::PairedDevice> for PairedDevice {
             info: d.info.into(),
             paired_at: d.paired_at,
             link: d.link.into(),
+            link_route: d.route,
             can_wake: d.can_wake,
             reconnect: d.reconnect,
             removed_by_peer: d.removed_by_peer,

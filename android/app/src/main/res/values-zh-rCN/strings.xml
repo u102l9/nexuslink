@@ -2601,4 +2601,8 @@
     <string name="wifi_copied_back">密码已复制，再次打开 NexusLink 时从剪贴板清除。</string>
     <string name="wifi_not_copied">无法复制密码。</string>
     <string name="wifi_pick_it">请在 Wi-Fi 设置中选择 %1$s。</string>
+    <string name="link_route_ipv6">IPv6 直连</string>
+    <string name="link_route_holepunch">直连 · UDP 打洞</string>
+    <string name="link_route_lan">局域网直连</string>
+    <string name="link_route_rtt">%1$s · %2$d ms</string>
 </resources>

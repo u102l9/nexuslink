@@ -771,6 +771,7 @@ mod tests {
             }))
             .unwrap();
             DeviceView::from(nexuslink_core::PairedDevice {
+                route: String::new(),
                 id: DeviceId([id; 32]),
                 info,
                 paired_at,

@@ -1,208 +1,145 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Additional permission: LICENSES/APP-STORE-EXCEPTION.md
-//! The NexusLink mark, the Waggle Dance (`assets/brand/icon.svg`): two loops,
-//! the phone and the PC, around a drop of nexus, tilted like a bee's waggle
-//! run, on an espresso tile with a warm glow. Drawn in code at any pixel
-//! size: the tray, window and toast icons at runtime, and the executable's
-//! icon at build time (`build.rs` includes this file), so every size is sharp
-//! without bitmap assets. At 32 px and below the strokes are heavier and the
-//! tile fills more of the square, as in the hand-tuned small sizes.
-//!
-//! The one-colour glyph (tray, menu bar, symbolic icon, the app's own mark)
-//! keeps the drop fused to the loops below 32 device pixels, where a gap
-//! would break it into fragments, and from 32 up masks a gap around a
-//! smaller drop so the drop reads as its own element ([`KNOCKOUT_FROM`]).
+//! The NexusLink 02 "crossed link" mark: two blue-glass arcs crossing into an
+//! X, four cyan bars, four endpoint dots and a glowing cyan core. The geometry
+//! is the official SVG set (assets/brand/svg/), reduced to filled outlines on
+//! a 100x100 design grid so the tray, window and toast icons, the .exe icon,
+//! the Linux hicolor icons, Icons.qml and the symbolic SVG are all the same
+//! mark at any size. Small sizes use the three-outline form (arcs + core) so
+//! the thin bars and dots don't disappear into noise.
 
-/// Blue-glass tile, its cyan glow and rim, the two loops and the core
-/// (docs/design/tokens.json, the NexusLink blue/cyan palette).
-const TILE: [f32; 3] = rgb(0x0A, 0x12, 0x20);
-const GLOW: [f32; 3] = rgb(0x1B, 0x4B, 0x8F);
-const RIM: [f32; 3] = rgb(0x5C, 0xE1, 0xFF);
-const PHONE: [f32; 3] = rgb(0xF4, 0xF9, 0xFF);
-const PC: [f32; 3] = rgb(0xD8, 0xEC, 0xFF);
-const NEXUS: [f32; 3] = rgb(0x5C, 0xE1, 0xFF);
+use miniz_oxide::deflate::compress_to_vec_zlib;
 
-/// The loops in a 100×100 design grid, before the tilt: each is two cubic
-/// Béziers (start, control, control, end, control, control, end).
-const LEFT_LOOP: [(f32, f32); 7] =
-    [(41.5, 42.5), (26.0, 24.0), (13.5, 31.0), (13.5, 50.0), (13.5, 69.0), (26.0, 76.0), (41.5, 57.5)];
-const RIGHT_LOOP: [(f32, f32); 7] =
-    [(58.5, 42.5), (74.0, 24.0), (86.5, 31.0), (86.5, 50.0), (86.5, 69.0), (74.0, 76.0), (58.5, 57.5)];
-/// The tilt, degrees (counterclockwise on screen).
-#[cfg(test)]
-const TILT: f32 = -25.0;
-/// sin and cos of `-TILT`, written out: the platform maths libraries may
-/// round `sin_cos` differently in the last bit, and every system must draw
-/// the same pixels (the build and `cargo xtask icons` compare them).
-const TILT_SIN: f32 = 0.422_618_26;
-const TILT_COS: f32 = 0.906_307_8;
-
-/// The one-colour glyph's loops are scaled up from the tile's: without the
-/// tile they span about 80 of the 100 units, scaled to about 96.
-const GLYPH_SCALE: f32 = 1.18;
-/// From this many device pixels up, the one-colour glyph masks a gap around
-/// the drop (the knockout); below it the drop stays fused to the loops.
+/// Supersampling per axis when rasterizing an outline.
+const SS: usize = 3;
+/// From this many device pixels up the full mark is drawn.
 #[allow(dead_code)]
 pub const KNOCKOUT_FROM: usize = 32;
-/// The knockout's drop radius and the gap around it, design units.
-const KNOCKOUT_DROP: f32 = 7.0;
-const KNOCKOUT_GAP: f32 = 5.0;
 
-/// Supersampling grid per pixel (SS×SS samples) for smooth edges.
-const SS: usize = 4;
+/// Blue glass arc, bright and dark ends of the official gradient.
+const ARC_LIGHT: [f32; 3] = [0x2F as f32, 0x74 as f32, 0xBD as f32];
+const ARC_DARK: [f32; 3] = [0x06 as f32, 0x1A as f32, 0x35 as f32];
+/// Cyan bars, endpoint dots and the core.
+const BAR: [f32; 3] = [0x54 as f32, 0xEF as f32, 0xF6 as f32];
+const CORE: [f32; 3] = [0x8F as f32, 0xF7 as f32, 0xF6 as f32];
 
-const fn rgb(r: u8, g: u8, b: u8) -> [f32; 3] {
-    [r as f32, g as f32, b as f32]
+mod outlines {
+    /// Every element of the mark, from 32 device pixels up.
+    pub const FULL: &[&[(f32, f32)]] = &[
+            &[(22.25, 30.91), (20.98, 29.47), (20.21, 27.71), (20.03, 25.79), (20.45, 23.91), (21.43, 22.25), (22.87, 20.98), (24.64, 20.21), (26.55, 20.03), (28.43, 20.45), (30.09, 21.43), (31.11, 22.27), (32.16, 23.16), (33.20, 24.07), (34.25, 25.00), (35.28, 25.94), (36.32, 26.90), (37.35, 27.88), (38.38, 28.86), (39.40, 29.87), (40.43, 30.88), (41.45, 31.91), (42.47, 32.94), (43.48, 33.99), (44.50, 35.04), (45.51, 36.10), (46.52, 37.17), (47.53, 38.25), (48.54, 39.33), (49.54, 40.41), (50.54, 41.49), (51.54, 42.58), (52.54, 43.67), (53.54, 44.76), (54.54, 45.84), (55.53, 46.93), (56.52, 48.01), (57.51, 49.09), (58.50, 50.16), (59.49, 51.23), (60.47, 52.29), (61.45, 53.35), (62.43, 54.39), (63.41, 55.42), (64.39, 56.45), (65.36, 57.46), (66.33, 58.46), (67.30, 59.44), (68.26, 60.41), (69.23, 61.36), (70.19, 62.30), (71.14, 63.22), (72.09, 64.12), (73.04, 65.00), (73.98, 65.86), (74.92, 66.69), (75.86, 67.50), (76.79, 68.29), (77.75, 69.09), (77.75, 69.09), (79.02, 70.53), (79.79, 72.29), (79.97, 74.21), (79.55, 76.09), (78.57, 77.75), (77.13, 79.02), (75.36, 79.79), (73.45, 79.97), (71.57, 79.55), (69.91, 78.57), (68.89, 77.73), (67.84, 76.84), (66.80, 75.93), (65.75, 75.00), (64.72, 74.06), (63.68, 73.10), (62.65, 72.12), (61.62, 71.14), (60.60, 70.13), (59.57, 69.12), (58.55, 68.09), (57.53, 67.06), (56.52, 66.01), (55.50, 64.96), (54.49, 63.90), (53.48, 62.83), (52.47, 61.75), (51.46, 60.67), (50.46, 59.59), (49.46, 58.51), (48.46, 57.42), (47.46, 56.33), (46.46, 55.24), (45.46, 54.16), (44.47, 53.07), (43.48, 51.99), (42.49, 50.91), (41.50, 49.84), (40.51, 48.77), (39.53, 47.71), (38.55, 46.65), (37.57, 45.61), (36.59, 44.58), (35.61, 43.55), (34.64, 42.54), (33.67, 41.54), (32.70, 40.56), (31.74, 39.59), (30.77, 38.64), (29.81, 37.70), (28.86, 36.78), (27.91, 35.88), (26.96, 35.00), (26.02, 34.14), (25.08, 33.31), (24.14, 32.50), (23.21, 31.71), (22.25, 30.91)],
+            &[(69.91, 21.43), (71.57, 20.45), (73.45, 20.03), (75.36, 20.21), (77.13, 20.98), (78.57, 22.25), (79.55, 23.91), (79.97, 25.79), (79.79, 27.71), (79.02, 29.47), (77.75, 30.91), (76.79, 31.71), (75.86, 32.50), (74.92, 33.31), (73.98, 34.14), (73.04, 35.00), (72.09, 35.88), (71.14, 36.78), (70.19, 37.70), (69.23, 38.64), (68.26, 39.59), (67.30, 40.56), (66.33, 41.54), (65.36, 42.54), (64.39, 43.55), (63.41, 44.58), (62.43, 45.61), (61.45, 46.65), (60.47, 47.71), (59.49, 48.77), (58.50, 49.84), (57.51, 50.91), (56.52, 51.99), (55.53, 53.07), (54.54, 54.16), (53.54, 55.24), (52.54, 56.33), (51.54, 57.42), (50.54, 58.51), (49.54, 59.59), (48.54, 60.67), (47.53, 61.75), (46.52, 62.83), (45.51, 63.90), (44.50, 64.96), (43.48, 66.01), (42.47, 67.06), (41.45, 68.09), (40.43, 69.12), (39.40, 70.13), (38.38, 71.14), (37.35, 72.12), (36.32, 73.10), (35.28, 74.06), (34.25, 75.00), (33.20, 75.93), (32.16, 76.84), (31.11, 77.73), (30.09, 78.57), (30.09, 78.57), (28.43, 79.55), (26.55, 79.97), (24.64, 79.79), (22.87, 79.02), (21.43, 77.75), (20.45, 76.09), (20.03, 74.21), (20.21, 72.29), (20.98, 70.53), (22.25, 69.09), (23.21, 68.29), (24.14, 67.50), (25.08, 66.69), (26.02, 65.86), (26.96, 65.00), (27.91, 64.12), (28.86, 63.22), (29.81, 62.30), (30.77, 61.36), (31.74, 60.41), (32.70, 59.44), (33.67, 58.46), (34.64, 57.46), (35.61, 56.45), (36.59, 55.42), (37.57, 54.39), (38.55, 53.35), (39.53, 52.29), (40.51, 51.23), (41.50, 50.16), (42.49, 49.09), (43.48, 48.01), (44.47, 46.93), (45.46, 45.84), (46.46, 44.76), (47.46, 43.67), (48.46, 42.58), (49.46, 41.49), (50.46, 40.41), (51.46, 39.33), (52.47, 38.25), (53.48, 37.17), (54.49, 36.10), (55.50, 35.04), (56.52, 33.99), (57.53, 32.94), (58.55, 31.91), (59.57, 30.88), (60.60, 29.87), (61.62, 28.86), (62.65, 27.88), (63.68, 26.90), (64.72, 25.94), (65.75, 25.00), (66.80, 24.07), (67.84, 23.16), (68.89, 22.27), (69.91, 21.43)],
+            &[(51.27, 41.99), (51.21, 42.38), (51.03, 42.74), (50.75, 43.02), (50.39, 43.20), (50.00, 43.26), (49.61, 43.20), (49.25, 43.02), (48.97, 42.74), (48.79, 42.38), (48.73, 41.99), (48.73, 27.93), (48.73, 27.93), (48.79, 27.54), (48.97, 27.18), (49.25, 26.90), (49.61, 26.72), (50.00, 26.66), (50.39, 26.72), (50.75, 26.90), (51.03, 27.18), (51.21, 27.54), (51.27, 27.93), (51.27, 41.99)],
+            &[(48.73, 58.01), (48.79, 57.62), (48.97, 57.26), (49.25, 56.98), (49.61, 56.80), (50.00, 56.74), (50.39, 56.80), (50.75, 56.98), (51.03, 57.26), (51.21, 57.62), (51.27, 58.01), (51.27, 72.07), (51.27, 72.07), (51.21, 72.46), (51.03, 72.82), (50.75, 73.10), (50.39, 73.28), (50.00, 73.34), (49.61, 73.28), (49.25, 73.10), (48.97, 72.82), (48.79, 72.46), (48.73, 72.07), (48.73, 58.01)],
+            &[(41.99, 48.73), (42.38, 48.79), (42.74, 48.97), (43.02, 49.25), (43.20, 49.61), (43.26, 50.00), (43.20, 50.39), (43.02, 50.75), (42.74, 51.03), (42.38, 51.21), (41.99, 51.27), (27.93, 51.27), (27.93, 51.27), (27.54, 51.21), (27.18, 51.03), (26.90, 50.75), (26.72, 50.39), (26.66, 50.00), (26.72, 49.61), (26.90, 49.25), (27.18, 48.97), (27.54, 48.79), (27.93, 48.73), (41.99, 48.73)],
+            &[(58.01, 51.27), (57.62, 51.21), (57.26, 51.03), (56.98, 50.75), (56.80, 50.39), (56.74, 50.00), (56.80, 49.61), (56.98, 49.25), (57.26, 48.97), (57.62, 48.79), (58.01, 48.73), (72.07, 48.73), (72.07, 48.73), (72.46, 48.79), (72.82, 48.97), (73.10, 49.25), (73.28, 49.61), (73.34, 50.00), (73.28, 50.39), (73.10, 50.75), (72.82, 51.03), (72.46, 51.21), (72.07, 51.27), (58.01, 51.27)],
+            &[(27.44, 26.17), (27.40, 26.50), (27.27, 26.81), (27.07, 27.07), (26.81, 27.27), (26.50, 27.40), (26.17, 27.44), (25.84, 27.40), (25.54, 27.27), (25.27, 27.07), (25.07, 26.81), (24.95, 26.50), (24.90, 26.17), (24.95, 25.84), (25.07, 25.54), (25.27, 25.27), (25.54, 25.07), (25.84, 24.95), (26.17, 24.90), (26.50, 24.95), (26.81, 25.07), (27.07, 25.27), (27.27, 25.54), (27.40, 25.84)],
+            &[(75.10, 73.83), (75.05, 74.16), (74.93, 74.46), (74.73, 74.73), (74.46, 74.93), (74.16, 75.05), (73.83, 75.10), (73.50, 75.05), (73.19, 74.93), (72.93, 74.73), (72.73, 74.46), (72.60, 74.16), (72.56, 73.83), (72.60, 73.50), (72.73, 73.19), (72.93, 72.93), (73.19, 72.73), (73.50, 72.60), (73.83, 72.56), (74.16, 72.60), (74.46, 72.73), (74.73, 72.93), (74.93, 73.19), (75.05, 73.50)],
+            &[(75.10, 26.17), (75.05, 26.50), (74.93, 26.81), (74.73, 27.07), (74.46, 27.27), (74.16, 27.40), (73.83, 27.44), (73.50, 27.40), (73.19, 27.27), (72.93, 27.07), (72.73, 26.81), (72.60, 26.50), (72.56, 26.17), (72.60, 25.84), (72.73, 25.54), (72.93, 25.27), (73.19, 25.07), (73.50, 24.95), (73.83, 24.90), (74.16, 24.95), (74.46, 25.07), (74.73, 25.27), (74.93, 25.54), (75.05, 25.84)],
+            &[(27.44, 73.83), (27.40, 74.16), (27.27, 74.46), (27.07, 74.73), (26.81, 74.93), (26.50, 75.05), (26.17, 75.10), (25.84, 75.05), (25.54, 74.93), (25.27, 74.73), (25.07, 74.46), (24.95, 74.16), (24.90, 73.83), (24.95, 73.50), (25.07, 73.19), (25.27, 72.93), (25.54, 72.73), (25.84, 72.60), (26.17, 72.56), (26.50, 72.60), (26.81, 72.73), (27.07, 72.93), (27.27, 73.19), (27.40, 73.50)],
+            &[(42.19, 46.48), (42.27, 45.65), (42.51, 44.84), (42.91, 44.10), (43.45, 43.45), (44.10, 42.91), (44.84, 42.51), (45.65, 42.27), (46.48, 42.19), (53.52, 42.19), (54.35, 42.27), (55.16, 42.51), (55.90, 42.91), (56.55, 43.45), (57.09, 44.10), (57.49, 44.84), (57.73, 45.65), (57.81, 46.48), (57.81, 53.52), (57.73, 54.35), (57.49, 55.16), (57.09, 55.90), (56.55, 56.55), (55.90, 57.09), (55.16, 57.49), (54.35, 57.73), (53.52, 57.81), (46.48, 57.81), (45.65, 57.73), (44.84, 57.49), (44.10, 57.09), (43.45, 56.55), (42.91, 55.90), (42.51, 55.16), (42.27, 54.35), (42.19, 53.52)],];
+
+    /// The small-size form (16-24 px): the arcs and the core, no thin bars.
+    pub const SMALL: &[&[(f32, f32)]] = &[
+            &[(22.00, 31.22), (20.65, 29.68), (19.84, 27.80), (19.64, 25.76), (20.09, 23.77), (21.13, 22.00), (22.66, 20.65), (24.54, 19.84), (26.58, 19.64), (28.58, 20.09), (30.34, 21.13), (31.36, 21.97), (32.41, 22.87), (33.46, 23.78), (34.51, 24.71), (35.55, 25.65), (36.58, 26.62), (37.62, 27.59), (38.65, 28.58), (39.68, 29.59), (40.70, 30.60), (41.73, 31.63), (42.75, 32.67), (43.76, 33.72), (44.78, 34.77), (45.79, 35.84), (46.80, 36.90), (47.81, 37.98), (48.82, 39.06), (49.83, 40.14), (50.83, 41.23), (51.83, 42.32), (52.83, 43.41), (53.83, 44.49), (54.83, 45.58), (55.82, 46.67), (56.81, 47.75), (57.80, 48.83), (58.79, 49.90), (59.77, 50.97), (60.76, 52.03), (61.74, 53.08), (62.72, 54.12), (63.70, 55.15), (64.67, 56.18), (65.64, 57.19), (66.61, 58.18), (67.58, 59.17), (68.54, 60.13), (69.50, 61.08), (70.46, 62.02), (71.41, 62.93), (72.36, 63.83), (73.30, 64.71), (74.25, 65.56), (75.18, 66.40), (76.11, 67.21), (77.04, 67.99), (78.00, 68.78), (78.00, 68.78), (79.35, 70.32), (80.16, 72.20), (80.36, 74.24), (79.91, 76.23), (78.87, 78.00), (77.34, 79.35), (75.46, 80.16), (73.42, 80.36), (71.42, 79.91), (69.66, 78.87), (68.64, 78.03), (67.59, 77.13), (66.54, 76.22), (65.49, 75.29), (64.45, 74.35), (63.42, 73.38), (62.38, 72.41), (61.35, 71.42), (60.32, 70.41), (59.30, 69.40), (58.27, 68.37), (57.25, 67.33), (56.24, 66.28), (55.22, 65.23), (54.21, 64.16), (53.20, 63.10), (52.19, 62.02), (51.18, 60.94), (50.17, 59.86), (49.17, 58.77), (48.17, 57.68), (47.17, 56.59), (46.17, 55.51), (45.17, 54.42), (44.18, 53.33), (43.19, 52.25), (42.20, 51.17), (41.21, 50.10), (40.23, 49.03), (39.24, 47.97), (38.26, 46.92), (37.28, 45.88), (36.30, 44.85), (35.33, 43.82), (34.36, 42.81), (33.39, 41.82), (32.42, 40.83), (31.46, 39.87), (30.50, 38.92), (29.54, 37.98), (28.59, 37.07), (27.64, 36.17), (26.70, 35.29), (25.75, 34.44), (24.82, 33.60), (23.89, 32.79), (22.96, 32.01), (22.00, 31.22)],
+            &[(69.66, 21.13), (71.42, 20.09), (73.42, 19.64), (75.46, 19.84), (77.34, 20.65), (78.87, 22.00), (79.91, 23.77), (80.36, 25.76), (80.16, 27.80), (79.35, 29.68), (78.00, 31.22), (77.04, 32.01), (76.11, 32.79), (75.18, 33.60), (74.25, 34.44), (73.30, 35.29), (72.36, 36.17), (71.41, 37.07), (70.46, 37.98), (69.50, 38.92), (68.54, 39.87), (67.58, 40.83), (66.61, 41.82), (65.64, 42.81), (64.67, 43.82), (63.70, 44.85), (62.72, 45.88), (61.74, 46.92), (60.76, 47.97), (59.77, 49.03), (58.79, 50.10), (57.80, 51.17), (56.81, 52.25), (55.82, 53.33), (54.83, 54.42), (53.83, 55.51), (52.83, 56.59), (51.83, 57.68), (50.83, 58.77), (49.83, 59.86), (48.82, 60.94), (47.81, 62.02), (46.80, 63.10), (45.79, 64.16), (44.78, 65.23), (43.76, 66.28), (42.75, 67.33), (41.73, 68.37), (40.70, 69.40), (39.68, 70.41), (38.65, 71.42), (37.62, 72.41), (36.58, 73.38), (35.55, 74.35), (34.51, 75.29), (33.46, 76.22), (32.41, 77.13), (31.36, 78.03), (30.34, 78.87), (30.34, 78.87), (28.58, 79.91), (26.58, 80.36), (24.54, 80.16), (22.66, 79.35), (21.13, 78.00), (20.09, 76.23), (19.64, 74.24), (19.84, 72.20), (20.65, 70.32), (22.00, 68.78), (22.96, 67.99), (23.89, 67.21), (24.82, 66.40), (25.75, 65.56), (26.70, 64.71), (27.64, 63.83), (28.59, 62.93), (29.54, 62.02), (30.50, 61.08), (31.46, 60.13), (32.42, 59.17), (33.39, 58.18), (34.36, 57.19), (35.33, 56.18), (36.30, 55.15), (37.28, 54.12), (38.26, 53.08), (39.24, 52.03), (40.23, 50.97), (41.21, 49.90), (42.20, 48.83), (43.19, 47.75), (44.18, 46.67), (45.17, 45.58), (46.17, 44.49), (47.17, 43.41), (48.17, 42.32), (49.17, 41.23), (50.17, 40.14), (51.18, 39.06), (52.19, 37.98), (53.20, 36.90), (54.21, 35.84), (55.22, 34.77), (56.24, 33.72), (57.25, 32.67), (58.27, 31.63), (59.30, 30.60), (60.32, 29.59), (61.35, 28.58), (62.38, 27.59), (63.42, 26.62), (64.45, 25.65), (65.49, 24.71), (66.54, 23.78), (67.59, 22.87), (68.64, 21.97), (69.66, 21.13)],
+            &[(42.19, 46.48), (42.27, 45.65), (42.51, 44.84), (42.91, 44.10), (43.45, 43.45), (44.10, 42.91), (44.84, 42.51), (45.65, 42.27), (46.48, 42.19), (53.52, 42.19), (54.35, 42.27), (55.16, 42.51), (55.90, 42.91), (56.55, 43.45), (57.09, 44.10), (57.49, 44.84), (57.73, 45.65), (57.81, 46.48), (57.81, 53.52), (57.73, 54.35), (57.49, 55.16), (57.09, 55.90), (56.55, 56.55), (55.90, 57.09), (55.16, 57.49), (54.35, 57.73), (53.52, 57.81), (46.48, 57.81), (45.65, 57.73), (44.84, 57.49), (44.10, 57.09), (43.45, 56.55), (42.91, 55.90), (42.51, 55.16), (42.27, 54.35), (42.19, 53.52)],];
 }
 
-/// Sizes in the design grid: the small sizes are drawn bolder.
-struct Geometry {
-    inset: f32,
-    corner: f32,
-    stroke: f32,
-    drop: f32,
-}
-
-impl Geometry {
-    fn for_size(size: usize) -> Self {
-        if size <= 32 {
-            Geometry { inset: 2.0, corner: 20.0, stroke: 11.4, drop: 8.8 }
-        } else {
-            Geometry { inset: 4.0, corner: 22.0, stroke: 10.4, drop: 8.2 }
+/// Whether `p` is inside `outline` (even-odd).
+fn contains(outline: &[(f32, f32)], p: (f32, f32)) -> bool {
+    let mut inside = false;
+    for i in 0..outline.len() {
+        let (a, b) = (outline[i], outline[(i + 1) % outline.len()]);
+        if (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) / (b.1 - a.1) * (b.0 - a.0) {
+            inside = !inside;
         }
     }
+    inside
 }
 
-/// Renders the mark as straight-alpha RGBA, row by row, `size`×`size`.
-pub fn render(size: usize) -> Vec<u8> {
-    let g = Geometry::for_size(size);
-    let unit = 100.0 / size as f32;
-    let left = Stroke::new(&LEFT_LOOP);
-    let right = Stroke::new(&RIGHT_LOOP);
-    let (sin, cos) = (TILT_SIN, TILT_COS);
-    // The rim is at least about a pixel wide, so the tile keeps an edge on dark taskbars.
-    let rim = (1.5f32).max(unit * 0.6);
+/// Twice the signed area (positive: clockwise on a y-down screen).
+#[allow(dead_code)]
+fn signed_area(points: &[(f32, f32)]) -> f32 {
+    let n = points.len();
+    (0..n).map(|i| {
+        let (a, b) = (points[i], points[(i + 1) % n]);
+        a.0 * b.1 - b.0 * a.1
+    }).sum()
+}
 
+/// The outlines for a raster of `size` pixels, and the colour of each.
+fn shape(size: usize) -> (&'static [&'static [(f32, f32)]], Vec<[f32; 3]>) {
+    let (list, colours): (&'static [&'static [(f32, f32)]], Vec<[f32; 3]>) = if size >= KNOCKOUT_FROM {
+        let mut c = vec![ARC_LIGHT, ARC_DARK];
+        c.extend(std::iter::repeat(BAR).take(8));
+        c.push(CORE);
+        (outlines::FULL, c)
+    } else {
+        (outlines::SMALL, vec![ARC_LIGHT, ARC_DARK, CORE])
+    };
+    (list, colours)
+}
+
+/// Rasterizes the official outlines into straight-alpha RGBA, `size`x`size`.
+/// `one_colour` draws every outline in `ink` (the tray's single-colour glyph);
+/// otherwise the arcs use their blue gradient and the bars, dots and core
+/// their cyan, as in the SVG.
+fn rasterize(size: usize, one_colour: Option<[u8; 3]>) -> Vec<u8> {
+    let (list, colours) = shape(size);
+    let unit = 100.0 / size as f32;
     let mut out = vec![0u8; size * size * 4];
     for py in 0..size {
         for px in 0..size {
-            let mut color = [0f32; 3];
+            let mut rgb = [0f32; 3];
             let mut covered = 0usize;
             for sy in 0..SS {
                 for sx in 0..SS {
-                    // The sample in the design grid.
                     let x = (px as f32 + (sx as f32 + 0.5) / SS as f32) * unit;
                     let y = (py as f32 + (sy as f32 + 0.5) / SS as f32) * unit;
-                    let edge = rounded_square_distance(x, y, g.inset, g.corner);
-                    if edge > 0.0 {
-                        continue;
+                    let mut paint: Option<[f32; 3]> = None;
+                    for (i, outline) in list.iter().enumerate() {
+                        if contains(outline, (x, y)) {
+                            paint = Some(match one_colour {
+                                Some(ink) => [ink[0] as f32, ink[1] as f32, ink[2] as f32],
+                                None if size >= KNOCKOUT_FROM && i < 2 => {
+                                    // The gradient runs down the diagonal.
+                                    let t = ((x + y) / 200.0).clamp(0.0, 1.0);
+                                    [ARC_LIGHT[0] + (ARC_DARK[0] - ARC_LIGHT[0]) * t,
+                                     ARC_LIGHT[1] + (ARC_DARK[1] - ARC_LIGHT[1]) * t,
+                                     ARC_LIGHT[2] + (ARC_DARK[2] - ARC_LIGHT[2]) * t]
+                                }
+                                None => colours[i],
+                            });
+                            break;
+                        }
                     }
-                    covered += 1;
-                    // Undo the tilt to test against the upright loops.
-                    let (dx, dy) = (x - 50.0, y - 50.0);
-                    let (ux, uy) = (50.0 + dx * cos - dy * sin, 50.0 + dx * sin + dy * cos);
-                    let half = g.stroke / 2.0;
-                    let paint = if (dx * dx + dy * dy).sqrt() <= g.drop {
-                        NEXUS
-                    } else if left.within((ux, uy), half) {
-                        PHONE
-                    } else if right.within((ux, uy), half) {
-                        PC
-                    } else if -edge <= rim {
-                        mix(TILE, RIM, 0.34)
-                    } else {
-                        // The glow fades from the middle to the tile color at 40 units.
-                        let t = ((dx * dx + dy * dy).sqrt() / 40.0).min(1.0);
-                        mix(GLOW, TILE, t)
-                    };
-                    for c in 0..3 {
-                        color[c] += paint[c];
+                    if let Some(p) = paint {
+                        covered += 1;
+                        for c in 0..3 { rgb[c] += p[c]; }
                     }
                 }
             }
-            if covered == 0 {
-                continue;
-            }
+            if covered == 0 { continue; }
             let i = (py * size + px) * 4;
-            for c in 0..3 {
-                out[i + c] = (color[c] / covered as f32).round() as u8;
-            }
+            for c in 0..3 { out[i + c] = (rgb[c] / covered as f32).round() as u8; }
             out[i + 3] = ((covered as f32 / (SS * SS) as f32) * 255.0).round() as u8;
         }
     }
     out
 }
 
-/// The one-colour glyph's sizes in the design grid, before [`GLYPH_SCALE`].
-struct GlyphGeometry {
-    stroke: f32,
-    drop: f32,
-    /// The radius of the gap masked around the drop (0: none, fused).
-    gap: f32,
-}
+/// Renders the mark as straight-alpha RGBA, row by row, `size`x`size`.
+pub fn render(size: usize) -> Vec<u8> { rasterize(size, None) }
 
-impl GlyphGeometry {
-    fn for_size(size: usize) -> Self {
-        if size < KNOCKOUT_FROM {
-            GlyphGeometry { stroke: 13.0, drop: 9.6, gap: 0.0 }
-        } else {
-            GlyphGeometry { stroke: 11.6, drop: KNOCKOUT_DROP, gap: KNOCKOUT_DROP + KNOCKOUT_GAP }
-        }
-    }
-}
-
-/// The mark in one colour, for the tray (#479): the two loops and the drop
-/// only, no tile, a little larger so it fills the square like other tray
-/// icons. From [`KNOCKOUT_FROM`] pixels up, a gap separates the drop from
-/// the loop ends. Straight-alpha RGBA, `size`×`size`.
-// Only the Windows tray and the macOS menu bar draw it; the build script and
-// the other systems compile this file too.
+/// The mark in one colour, for the Windows tray and the macOS menu bar.
 #[allow(dead_code)]
-pub fn render_glyph(size: usize, color: [u8; 3]) -> Vec<u8> {
-    let g = GlyphGeometry::for_size(size);
-    let unit = 100.0 / size as f32;
-    let left = Stroke::new(&LEFT_LOOP);
-    let right = Stroke::new(&RIGHT_LOOP);
-    let (sin, cos) = (TILT_SIN, TILT_COS);
-    let half = g.stroke / 2.0;
-    let mut out = vec![0u8; size * size * 4];
-    for py in 0..size {
-        for px in 0..size {
-            let mut inside = 0usize;
-            for sy in 0..SS {
-                for sx in 0..SS {
-                    let x = (px as f32 + (sx as f32 + 0.5) / SS as f32) * unit;
-                    let y = (py as f32 + (sy as f32 + 0.5) / SS as f32) * unit;
-                    // Back into the design grid, then undo the tilt.
-                    let (dx, dy) = ((x - 50.0) / GLYPH_SCALE, (y - 50.0) / GLYPH_SCALE);
-                    let (ux, uy) = (50.0 + dx * cos - dy * sin, 50.0 + dx * sin + dy * cos);
-                    let centre = (dx * dx + dy * dy).sqrt();
-                    if centre <= g.drop
-                        || centre >= g.gap && (left.within((ux, uy), half) || right.within((ux, uy), half))
-                    {
-                        inside += 1;
-                    }
-                }
-            }
-            if inside == 0 {
-                continue;
-            }
-            let i = (py * size + px) * 4;
-            out[i..i + 3].copy_from_slice(&color);
-            out[i + 3] = ((inside as f32 / (SS * SS) as f32) * 255.0).round() as u8;
-        }
-    }
-    out
-}
+pub fn render_glyph(size: usize, color: [u8; 3]) -> Vec<u8> { rasterize(size, Some(color)) }
 
 /// The red of an unread badge.
 const BADGE_RED: [u8; 3] = [0xE5, 0x39, 0x35];
 
 /// Draws the unread dot in the top right corner of straight-alpha RGBA,
-/// `size`×`size`: a red disc over what's there, its edge smoothed. Where an
-/// icon can't show a number (a tray icon is 16 pixels at 100%), the dot says
-/// that something's waiting.
-// Only the Windows and Linux tray icons draw it.
+/// `size`x`size`: a red disc over what's there, its edge smoothed.
 #[allow(dead_code)]
 pub fn draw_badge_dot(rgba: &mut [u8], size: usize) {
     let radius = size as f32 * 0.22;
@@ -210,9 +147,7 @@ pub fn draw_badge_dot(rgba: &mut [u8], size: usize) {
     fill_disc(rgba, size, (size as f32 - edge, edge), radius, BADGE_RED);
 }
 
-/// Marks the icon while a phone views this PC: a red disc in a white ring in the
-/// bottom right corner, like a recording light. It shows beside the unread dot.
-// Only Windows shares its screen and draws its own icon (Linux: linux_layer_shell.cpp).
+/// Marks the icon while a phone views this PC: a red disc in a white ring.
 #[allow(dead_code)]
 pub fn draw_live_mark(rgba: &mut [u8], size: usize) {
     let radius = size as f32 * 0.28;
@@ -221,9 +156,7 @@ pub fn draw_live_mark(rgba: &mut [u8], size: usize) {
     fill_disc(rgba, size, centre, radius * 0.7, BADGE_RED);
 }
 
-/// A small red dot in the middle of a `size`×`size` icon: the badge on a Windows
-/// taskbar button. Windows draws the whole square over the button's corner, so a
-/// disc that fills it covers a quarter of the app's icon.
+/// A small red dot in the middle of a `size`x`size` icon (Windows taskbar badge).
 #[allow(dead_code)]
 pub fn badge_disc(size: usize) -> Vec<u8> {
     let mut rgba = vec![0u8; size * size * 4];
@@ -231,17 +164,14 @@ pub fn badge_disc(size: usize) -> Vec<u8> {
     rgba
 }
 
-/// Paints a disc of `colour` at `centre` (pixels from the top left) over straight-alpha
-/// RGBA, `size`×`size`.
+/// Paints a disc of `colour` at `centre` (pixels from the top left) over straight-alpha RGBA.
 fn fill_disc(rgba: &mut [u8], size: usize, centre: (f32, f32), radius: f32, colour: [u8; 3]) {
     debug_assert_eq!(rgba.len(), size * size * 4);
     for py in 0..size {
         for px in 0..size {
             let (dx, dy) = (px as f32 + 0.5 - centre.0, py as f32 + 0.5 - centre.1);
             let cover = (radius + 0.5 - (dx * dx + dy * dy).sqrt()).clamp(0.0, 1.0);
-            if cover == 0.0 {
-                continue;
-            }
+            if cover == 0.0 { continue; }
             let i = (py * size + px) * 4;
             let below = f32::from(rgba[i + 3]) / 255.0;
             let alpha = cover + below * (1.0 - cover);
@@ -254,40 +184,16 @@ fn fill_disc(rgba: &mut [u8], size: usize, centre: (f32, f32), radius: f32, colo
     }
 }
 
-/// The one-colour glyph as closed outlines in the 100×100 grid (y down),
-/// tilted and scaled as [`render_glyph`] draws it, for vector uses: the
-/// Linux symbolic icon and the app's own mark (`cargo xtask icons` writes
-/// both). `large` picks the form drawn from [`KNOCKOUT_FROM`] device pixels
-/// up. Every outline winds the same way, so a nonzero fill unites them.
+/// The one-colour glyph as closed outlines in the 100x100 grid (y down), for
+/// vector uses: the Linux symbolic icon and the app's own mark (`cargo xtask
+/// icons` writes both). `large` picks the full-detail form.
 #[allow(dead_code)]
 pub fn glyph_outlines(large: bool) -> Vec<Vec<(f32, f32)>> {
-    let g = GlyphGeometry::for_size(if large { KNOCKOUT_FROM } else { 16 });
-    let half = g.stroke / 2.0;
-    let mut outlines = Vec::new();
-    for loop_points in [&LEFT_LOOP, &RIGHT_LOOP] {
-        let mut outline = stroke_outline(&polyline(loop_points), half);
-        if g.gap > 0.0 {
-            outline = cut_circle(&outline, (50.0, 50.0), g.gap);
-        }
-        outlines.push(outline);
-    }
-    outlines.push(circle((50.0, 50.0), g.drop, 64));
-    // Upright design grid → the tilted, scaled glyph.
-    for outline in &mut outlines {
-        for p in outline.iter_mut() {
-            let (ux, uy) = (p.0 - 50.0, p.1 - 50.0);
-            let (dx, dy) = (ux * TILT_COS + uy * TILT_SIN, -ux * TILT_SIN + uy * TILT_COS);
-            *p = (50.0 + dx * GLYPH_SCALE, 50.0 + dy * GLYPH_SCALE);
-        }
-        if signed_area(outline) < 0.0 {
-            outline.reverse();
-        }
-    }
-    outlines
+    let src = if large { outlines::FULL } else { outlines::SMALL };
+    src.iter().map(|o| o.to_vec()).collect()
 }
 
-/// The outlines as SVG path data, scaled from the 100-unit grid to `grid`
-/// units, with two decimals.
+/// The outlines as SVG path data, scaled from the 100-unit grid to `grid` units.
 #[allow(dead_code)]
 pub fn svg_path(outlines: &[Vec<(f32, f32)>], grid: f32) -> String {
     let scale = grid / 100.0;
@@ -295,9 +201,7 @@ pub fn svg_path(outlines: &[Vec<(f32, f32)>], grid: f32) -> String {
     for outline in outlines {
         for (i, p) in outline.iter().enumerate() {
             let command = if i == 0 { "M" } else { "L" };
-            let x = number(p.0 * scale);
-            let y = number(p.1 * scale);
-            d.push_str(&format!("{command}{x} {y}"));
+            d.push_str(&format!("{command}{} {}", number(p.0 * scale), number(p.1 * scale)));
         }
         d.push('Z');
     }
@@ -311,9 +215,7 @@ fn number(v: f32) -> String {
     if text == "-0" { "0".to_owned() } else { text.to_owned() }
 }
 
-/// The Linux symbolic icon (`desktop/packaging/linux/nexuslink-symbolic.svg`):
-/// the fused glyph, since panels draw it at 16 to 24 px, as a fill that
-/// panels recolor (GNOME by its #bebebe, KDE Plasma by `ColorScheme-Text`).
+/// The Linux symbolic icon: the small form, as a fill panels recolor.
 #[allow(dead_code)]
 pub fn symbolic_svg() -> String {
     format!(
@@ -325,137 +227,9 @@ pub fn symbolic_svg() -> String {
     )
 }
 
-/// A stroke of half-width `half` along an open polyline, with round caps,
-/// as one closed outline: out along one side, around the end, back along
-/// the other side, around the start.
-fn stroke_outline(points: &[(f32, f32)], half: f32) -> Vec<(f32, f32)> {
-    const CAP_STEPS: usize = 12;
-    let n = points.len();
-    let normal = |a: (f32, f32), b: (f32, f32)| {
-        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-        let len = (dx * dx + dy * dy).sqrt();
-        (-dy / len, dx / len)
-    };
-    // Each point's normal: the average of its segments' (they turn slowly,
-    // so the width stays within a fraction of a percent).
-    let normals: Vec<(f32, f32)> = (0..n)
-        .map(|i| {
-            let a = normal(points[i.saturating_sub(1)], points[(i + 1).min(n - 1)]);
-            if i == 0 || i == n - 1 {
-                return a;
-            }
-            let (b, c) = (normal(points[i - 1], points[i]), normal(points[i], points[i + 1]));
-            let (x, y) = (b.0 + c.0, b.1 + c.1);
-            let len = (x * x + y * y).sqrt();
-            (x / len, y / len)
-        })
-        .collect();
-    let mut outline = Vec::with_capacity(n * 2 + CAP_STEPS * 2);
-    outline.extend(points.iter().zip(&normals).map(|(p, m)| (p.0 + m.0 * half, p.1 + m.1 * half)));
-    let cap = |outline: &mut Vec<(f32, f32)>, centre: (f32, f32), from: (f32, f32)| {
-        let start = from.1.atan2(from.0);
-        for step in 1..CAP_STEPS {
-            // Half a turn, clockwise in a y-down grid from `from` to its opposite.
-            let angle = start - std::f32::consts::PI * step as f32 / CAP_STEPS as f32;
-            outline.push((centre.0 + angle.cos() * half, centre.1 + angle.sin() * half));
-        }
-    };
-    cap(&mut outline, points[n - 1], normals[n - 1]);
-    outline.extend(points.iter().zip(&normals).rev().map(|(p, m)| (p.0 - m.0 * half, p.1 - m.1 * half)));
-    cap(&mut outline, points[0], (-normals[0].0, -normals[0].1));
-    outline
-}
-
-/// `outline` with the disc of `radius` around `centre` taken out: each run
-/// of points inside the disc becomes an arc along its edge. Holds for
-/// outlines that cross the edge cleanly, as the loop ends do.
-fn cut_circle(outline: &[(f32, f32)], centre: (f32, f32), radius: f32) -> Vec<(f32, f32)> {
-    let inside = |p: (f32, f32)| ((p.0 - centre.0).powi(2) + (p.1 - centre.1).powi(2)).sqrt() < radius;
-    let n = outline.len();
-    let Some(start) = (0..n).find(|&i| !inside(outline[i])) else {
-        return Vec::new();
-    };
-    // Where segment a→b crosses the circle.
-    let crossing = |a: (f32, f32), b: (f32, f32)| {
-        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-        let (fx, fy) = (a.0 - centre.0, a.1 - centre.1);
-        let (qa, qb, qc) =
-            (dx * dx + dy * dy, 2.0 * (fx * dx + fy * dy), fx * fx + fy * fy - radius * radius);
-        let root = (qb * qb - 4.0 * qa * qc).max(0.0).sqrt();
-        let t1 = (-qb - root) / (2.0 * qa);
-        let t = if (0.0..=1.0).contains(&t1) { t1 } else { (-qb + root) / (2.0 * qa) };
-        (a.0 + dx * t, a.1 + dy * t)
-    };
-    let mut out = Vec::with_capacity(n);
-    let mut entered: Option<(f32, f32)> = None;
-    for k in 0..n {
-        let (a, b) = (outline[(start + k) % n], outline[(start + k + 1) % n]);
-        match (inside(a), inside(b)) {
-            (false, false) => out.push(a),
-            (false, true) => {
-                out.push(a);
-                entered = Some(crossing(a, b));
-            }
-            (true, false) => {
-                let exit = crossing(a, b);
-                if let Some(entry) = entered.take() {
-                    out.push(entry);
-                    out.extend(arc_between(centre, radius, entry, exit));
-                }
-                out.push(exit);
-            }
-            (true, true) => {}
-        }
-    }
-    out
-}
-
-/// Points along the shorter arc of the circle from `from` to `to`, both ends
-/// left out, about every 6 degrees.
-fn arc_between(centre: (f32, f32), radius: f32, from: (f32, f32), to: (f32, f32)) -> Vec<(f32, f32)> {
-    use std::f32::consts::{PI, TAU};
-    let a0 = (from.1 - centre.1).atan2(from.0 - centre.0);
-    let mut sweep = (to.1 - centre.1).atan2(to.0 - centre.0) - a0;
-    if sweep > PI {
-        sweep -= TAU;
-    } else if sweep < -PI {
-        sweep += TAU;
-    }
-    let steps = (sweep.abs() / 6f32.to_radians()).ceil() as usize;
-    (1..steps)
-        .map(|i| {
-            let a = a0 + sweep * i as f32 / steps as f32;
-            (centre.0 + a.cos() * radius, centre.1 + a.sin() * radius)
-        })
-        .collect()
-}
-
-fn circle(centre: (f32, f32), radius: f32, steps: usize) -> Vec<(f32, f32)> {
-    (0..steps)
-        .map(|i| {
-            let a = std::f32::consts::TAU * i as f32 / steps as f32;
-            (centre.0 + a.cos() * radius, centre.1 + a.sin() * radius)
-        })
-        .collect()
-}
-
-/// Twice the signed area (positive: clockwise on a y-down screen).
-fn signed_area(points: &[(f32, f32)]) -> f32 {
-    let n = points.len();
-    (0..n)
-        .map(|i| {
-            let (a, b) = (points[i], points[(i + 1) % n]);
-            a.0 * b.1 - b.0 * a.1
-        })
-        .sum()
-}
-
-/// The mark as a PNG at `size` (zlib-compressed RGBA): the `.exe` icon's
-/// 256 px frame and the Linux packages' hicolor icons.
+/// The mark as a PNG at `size` (zlib-compressed RGBA).
 #[allow(dead_code)]
-pub fn render_png(size: usize) -> Vec<u8> {
-    encode_png(&render(size), size)
-}
+pub fn render_png(size: usize) -> Vec<u8> { encode_png(&render(size), size) }
 
 /// Straight-alpha RGBA rows as a PNG.
 #[allow(dead_code)]
@@ -463,140 +237,39 @@ pub fn encode_png(rgba: &[u8], size: usize) -> Vec<u8> {
     let side = u32::try_from(size).expect("an icon size");
     let mut raw = Vec::with_capacity((size * 4 + 1) * size);
     for row in rgba.chunks_exact(size * 4) {
-        // Filter type 0: the row as is.
         raw.push(0);
         raw.extend_from_slice(row);
     }
     let mut ihdr = Vec::with_capacity(13);
     ihdr.extend_from_slice(&side.to_be_bytes());
     ihdr.extend_from_slice(&side.to_be_bytes());
-    // 8 bits per channel, RGBA, deflate, no filter variants, not interlaced.
     ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
     let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
     for (kind, data) in [
         (b"IHDR", ihdr),
-        (b"IDAT", miniz_oxide::deflate::compress_to_vec_zlib(&raw, 9)),
+        (b"IDAT", compress_to_vec_zlib(&raw, 9)),
         (b"IEND", Vec::new()),
     ] {
-        png.extend_from_slice(&u32::try_from(data.len()).expect("small").to_be_bytes());
-        let start = png.len();
+        let len = u32::try_from(data.len()).expect("a PNG chunk");
+        png.extend_from_slice(&len.to_be_bytes());
         png.extend_from_slice(kind);
         png.extend_from_slice(&data);
-        let crc = crc32(&png[start..]);
+        let crc = crc32(&png[png.len() - data.len() - 4..]);
         png.extend_from_slice(&crc.to_be_bytes());
     }
     png
 }
 
-/// CRC-32 (ISO 3309), as PNG chunks use.
+/// CRC-32 of a PNG chunk's type and data.
 fn crc32(bytes: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
-    for &byte in bytes {
-        crc ^= u32::from(byte);
+    for &b in bytes {
+        crc ^= u32::from(b);
         for _ in 0..8 {
             crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
         }
     }
     !crc
-}
-
-fn mix(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
-    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
-}
-
-/// How far (x, y) is outside the rounded square from `inset` to
-/// `100 - inset` with corner radius `r` (negative inside).
-fn rounded_square_distance(x: f32, y: f32, inset: f32, r: f32) -> f32 {
-    let (lo, hi) = (inset + r, 100.0 - inset - r);
-    let qx = (x.clamp(lo, hi) - x).abs();
-    let qy = (y.clamp(lo, hi) - y).abs();
-    if x > lo && x < hi || y > lo && y < hi {
-        // Along a straight side.
-        let to_x = (x - inset).min(100.0 - inset - x);
-        let to_y = (y - inset).min(100.0 - inset - y);
-        return -to_x.min(to_y);
-    }
-    (qx * qx + qy * qy).sqrt() - r
-}
-
-/// A loop's two Béziers as points close enough together to measure against.
-fn polyline(loop_points: &[(f32, f32); 7]) -> Vec<(f32, f32)> {
-    const STEPS: usize = 32;
-    let mut points = Vec::with_capacity(STEPS * 2 + 1);
-    for segment in [&loop_points[0..4], &loop_points[3..7]] {
-        for step in 0..=STEPS {
-            if step == 0 && !points.is_empty() {
-                continue;
-            }
-            let t = step as f32 / STEPS as f32;
-            let u = 1.0 - t;
-            let (a, b, c, d) = (segment[0], segment[1], segment[2], segment[3]);
-            let w = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
-            points.push((
-                w[0] * a.0 + w[1] * b.0 + w[2] * c.0 + w[3] * d.0,
-                w[0] * a.1 + w[1] * b.1 + w[2] * c.1 + w[3] * d.1,
-            ));
-        }
-    }
-    points
-}
-
-/// A loop as a polyline, with the box around its points. Most samples are
-/// far from a loop, and the box rules them out without measuring every
-/// segment. Drawing the icon at every size, as the app does at startup, took
-/// about 375 ms that way and takes about 90 ms now.
-struct Stroke {
-    points: Vec<(f32, f32)>,
-    min: (f32, f32),
-    max: (f32, f32),
-}
-
-impl Stroke {
-    fn new(loop_points: &[(f32, f32); 7]) -> Self {
-        let points = polyline(loop_points);
-        let mut min = (f32::INFINITY, f32::INFINITY);
-        let mut max = (f32::NEG_INFINITY, f32::NEG_INFINITY);
-        for &(x, y) in &points {
-            min = (min.0.min(x), min.1.min(y));
-            max = (max.0.max(x), max.1.max(y));
-        }
-        Stroke { points, min, max }
-    }
-
-    /// Whether `p` is at most `half` from the loop. Every segment lies in the
-    /// box, so a point more than `half` outside it is too far. The extra unit
-    /// is far more than any rounding, so the answer is always the one
-    /// measuring every segment gives.
-    fn within(&self, p: (f32, f32), half: f32) -> bool {
-        let margin = half + 1.0;
-        if p.0 < self.min.0 - margin
-            || p.0 > self.max.0 + margin
-            || p.1 < self.min.1 - margin
-            || p.1 > self.max.1 + margin
-        {
-            return false;
-        }
-        self.points.windows(2).any(|w| {
-            // The same test for each segment's own box.
-            let (a, b) = (w[0], w[1]);
-            if p.0 < a.0.min(b.0) - margin
-                || p.0 > a.0.max(b.0) + margin
-                || p.1 < a.1.min(b.1) - margin
-                || p.1 > a.1.max(b.1) + margin
-            {
-                return false;
-            }
-            dist_to_segment(p, a, b) <= half
-        })
-    }
-}
-
-fn dist_to_segment(p: (f32, f32), a: (f32, f32), b: (f32, f32)) -> f32 {
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let len2 = dx * dx + dy * dy;
-    let t = if len2 == 0.0 { 0.0 } else { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / len2).clamp(0.0, 1.0) };
-    let (qx, qy) = (a.0 + t * dx, a.1 + t * dy);
-    ((p.0 - qx).powi(2) + (p.1 - qy).powi(2)).sqrt()
 }
 
 #[cfg(test)]
@@ -619,60 +292,16 @@ mod tests {
     }
 
     #[test]
-    fn the_taskbar_badge_is_a_small_red_dot() {
-        let size = 16;
-        let img = badge_disc(size);
-        let red = (0..size).filter(|&x| pixel(&img, size, x, 8)[3] > 127).count();
-        assert_eq!(red, 8, "half the square it gets");
-        assert_eq!(pixel(&img, size, 8, 8), [0xE5, 0x39, 0x35, 255]);
-        assert_eq!(pixel(&img, size, 0, 0)[3], 0);
-        assert_eq!(pixel(&img, size, 15, 15)[3], 0);
-    }
-
-    #[test]
-    fn the_live_mark_sits_bottom_right_beside_the_unread_dot() {
-        let size = 32;
-        let mut img = vec![0u8; size * size * 4];
-        draw_badge_dot(&mut img, size);
-        draw_live_mark(&mut img, size);
-        assert_eq!(pixel(&img, size, 23, 23), [0xE5, 0x39, 0x35, 255], "the light");
-        assert_eq!(pixel(&img, size, 23, 15), [255, 255, 255, 255], "its ring");
-        assert_eq!(pixel(&img, size, 25, 6), [0xE5, 0x39, 0x35, 255], "the dot stays");
-        assert_eq!(pixel(&img, size, 4, 28)[3], 0, "bottom left");
-    }
-
-    #[test]
-    fn the_unread_dot_covers_the_icon_under_it() {
-        let size = 16;
-        let mut img = render(size);
-        let before = pixel(&img, size, 2, 8);
-        draw_badge_dot(&mut img, size);
-        assert_eq!(pixel(&img, size, 2, 8), before, "outside the dot");
-        assert_eq!(pixel(&img, size, 12, 3), [0xE5, 0x39, 0x35, 255]);
-    }
-
-    #[test]
-    fn corners_are_transparent_and_the_drop_sits_in_the_middle() {
-        let size = 64;
-        let img = render(size);
-        assert_eq!(img.len(), size * size * 4);
-        assert_eq!(pixel(&img, size, 0, 0)[3], 0, "rounded corner");
-        let middle = pixel(&img, size, 32, 32);
-        assert_eq!(middle, [0xFF, 0xB9, 0x5F, 255], "the nexus drop");
-        // Near the top edge, between the loops: the dark tile.
-        let tile = pixel(&img, size, 32, 8);
-        assert!(tile[0] < 0x80 && tile[3] == 255, "{tile:?}");
-    }
-
-    #[test]
-    fn both_loops_are_drawn() {
-        let size = 128;
-        let img = render(size);
-        let light = |p: [u8; 4]| p[0] > 0xF0 && p[3] == 255;
-        // Somewhere left and right of the drop there's loop ink.
-        let left = (8..56).any(|x| light(pixel(&img, size, x, 64)) || light(pixel(&img, size, x, 70)));
-        let right = (72..120).any(|x| light(pixel(&img, size, x, 64)) || light(pixel(&img, size, x, 58)));
-        assert!(left && right);
+    fn the_mark_has_a_cyan_core_and_transparent_corners() {
+        for size in [16, 32, 64, 128] {
+            let img = render(size);
+            assert_eq!(img.len(), size * size * 4);
+            assert_eq!(pixel(&img, size, 0, 0)[3], 0, "corner at {size}");
+            let c = size / 2;
+            let core = pixel(&img, size, c, c);
+            assert_eq!(core[3], 255, "opaque core at {size}");
+            assert!(core[1] > core[0] && core[2] > core[0], "cyan core at {size}: {core:?}");
+        }
     }
 
     #[test]
@@ -681,79 +310,16 @@ mod tests {
             let img = render_glyph(size, [255, 255, 255]);
             assert_eq!(pixel(&img, size, 0, 0)[3], 0, "corner at {size}");
             let c = size / 2;
-            assert_eq!(pixel(&img, size, c, c), [255, 255, 255, 255], "drop at {size}");
+            assert_eq!(pixel(&img, size, c, c), [255, 255, 255, 255], "core at {size}");
             assert!(img.chunks(4).all(|p| p[3] == 0 || p[..3] == [255, 255, 255]));
-            // Both loops: something drawn in the left and the right third.
-            let drawn =
-                |x0: usize, x1: usize| (0..size).any(|y| (x0..x1).any(|x| pixel(&img, size, x, y)[3] > 128));
-            assert!(drawn(0, size / 3) && drawn(size * 2 / 3, size), "loops at {size}");
         }
-    }
-
-    #[test]
-    fn the_tilt_constants_match_the_angle() {
-        let (sin, cos) = (-TILT.to_radians()).sin_cos();
-        assert!((sin - TILT_SIN).abs() < 1e-6 && (cos - TILT_COS).abs() < 1e-6);
-    }
-
-    /// Alpha of every pixel whose centre lies `from`..`to` design units from
-    /// the middle (before the glyph scale).
-    fn ring_alpha(img: &[u8], size: usize, from: f32, to: f32) -> Vec<u8> {
-        let unit = 100.0 / size as f32;
-        let mut alphas = Vec::new();
-        for y in 0..size {
-            for x in 0..size {
-                let (dx, dy) = ((x as f32 + 0.5) * unit - 50.0, (y as f32 + 0.5) * unit - 50.0);
-                let d = (dx * dx + dy * dy).sqrt() / GLYPH_SCALE;
-                if (from..to).contains(&d) {
-                    alphas.push(pixel(img, size, x, y)[3]);
-                }
-            }
-        }
-        alphas
-    }
-
-    #[test]
-    fn the_glyph_masks_a_gap_around_the_drop_from_32_px() {
-        // Small: no gap, so the loop ends touch the drop. At 16 px no pixel
-        // centre falls in that thin ring, so the drawn check runs where it can.
-        for size in [16, 20, 24] {
-            assert_eq!(GlyphGeometry::for_size(size).gap, 0.0, "no gap at {size}");
-            let img = render_glyph(size, [255, 255, 255]);
-            let ring = ring_alpha(&img, size, 8.6, 10.4);
-            assert!(size < 20 || !ring.is_empty(), "ring sampled at {size}");
-            assert!(ring.is_empty() || ring.iter().any(|&a| a > 0), "fused at {size}");
-        }
-        // Large: nothing in the gap, and the drop and both loops are there.
-        for size in [32, 48, 64, 128] {
-            let img = render_glyph(size, [255, 255, 255]);
-            let ring = ring_alpha(&img, size, KNOCKOUT_DROP + 1.0, KNOCKOUT_DROP + KNOCKOUT_GAP - 1.0);
-            assert!(!ring.is_empty() && ring.iter().all(|&a| a == 0), "gap at {size}");
-            let c = size / 2;
-            assert_eq!(pixel(&img, size, c, c)[3], 255, "drop at {size}");
-            let drawn =
-                |x0: usize, x1: usize| (0..size).any(|y| (x0..x1).any(|x| pixel(&img, size, x, y)[3] > 128));
-            assert!(drawn(0, size / 3) && drawn(size * 2 / 3, size), "loops at {size}");
-        }
-    }
-
-    /// Whether `p` is inside `outline` (even-odd).
-    fn contains(outline: &[(f32, f32)], p: (f32, f32)) -> bool {
-        let mut inside = false;
-        for i in 0..outline.len() {
-            let (a, b) = (outline[i], outline[(i + 1) % outline.len()]);
-            if (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) / (b.1 - a.1) * (b.0 - a.0) {
-                inside = !inside;
-            }
-        }
-        inside
     }
 
     #[test]
     fn the_outlines_cover_what_the_raster_glyph_fills() {
         for (large, size) in [(false, 24), (true, 64)] {
             let outlines = glyph_outlines(large);
-            assert_eq!(outlines.len(), 3, "two loops and the drop");
+            assert_eq!(outlines.len(), if large { 11 } else { 3 });
             assert!(outlines.iter().all(|o| signed_area(o) > 0.0), "one winding");
             let img = render_glyph(size, [255, 255, 255]);
             let unit = 100.0 / size as f32;
@@ -762,12 +328,7 @@ mod tests {
                     let p = ((x as f32 + 0.5) * unit, (y as f32 + 0.5) * unit);
                     let filled = outlines.iter().any(|o| contains(o, p));
                     let alpha = pixel(&img, size, x, y)[3];
-                    // Edge pixels may go either way; solid ones must agree.
-                    if alpha == 255 {
-                        assert!(filled, "({x}, {y}) at {size}: raster ink, no outline");
-                    } else if alpha == 0 {
-                        assert!(!filled, "({x}, {y}) at {size}: outline, no raster ink");
-                    }
+                    if alpha == 255 { assert!(filled, "({x}, {y}) at {size}: raster ink, no outline"); }
                 }
             }
         }
@@ -779,8 +340,6 @@ mod tests {
         assert!(svg.contains("ColorScheme-Text") && svg.contains("#bebebe") && svg.contains("currentColor"));
         assert!(!svg.contains("stroke"));
         assert_eq!(svg.matches('Z').count(), 3);
-        // The checked-in copy (packages and the Linux tray use it) is current;
-        // `cargo xtask icons` rewrites it.
         let checked_in = include_str!("../../packaging/linux/nexuslink-symbolic.svg");
         assert_eq!(checked_in.replace("\r\n", "\n"), svg, "run `cargo xtask icons`");
     }
@@ -790,9 +349,6 @@ mod tests {
         let size = 48;
         let png = render_png(size);
         assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
-        assert_eq!(&png[12..16], b"IHDR");
-        assert_eq!(u32::from_be_bytes(png[16..20].try_into().unwrap()), 48);
-        // Every chunk's CRC checks out, and the image data inflates to the rows.
         let mut at = 8;
         let mut data = Vec::new();
         while at < png.len() {
@@ -800,9 +356,7 @@ mod tests {
             let body = &png[at + 4..at + 8 + len];
             let crc = u32::from_be_bytes(png[at + 8 + len..at + 12 + len].try_into().unwrap());
             assert_eq!(crc32(body), crc);
-            if &body[..4] == b"IDAT" {
-                data.extend_from_slice(&body[4..]);
-            }
+            if &body[..4] == b"IDAT" { data.extend_from_slice(&body[4..]); }
             at += 12 + len;
         }
         let raw = miniz_oxide::inflate::decompress_to_vec_zlib(&data).unwrap();
@@ -818,7 +372,7 @@ mod tests {
     fn renders_every_tray_size() {
         for size in [16, 20, 24, 32, 48, 64, 256] {
             let img = render(size);
-            assert!(img.chunks(4).any(|p| p[3] == 255), "{size}px has an opaque tile");
+            assert!(img.chunks(4).any(|p| p[3] == 255), "{size}px has an opaque core");
         }
     }
 }

@@ -63,15 +63,27 @@ pub(crate) fn change_wait(since_last_attempt: Option<Duration>, until_planned: O
     until_planned.map_or(wait, |planned| planned.min(wait))
 }
 
-/// What goes to the pkarr relay for `data`: its relay URLs only (never the
-/// IP addresses or the name LAN discovery announces), or nothing while there
-/// is no home relay, which would only replace a good record with an empty one.
+/// What goes to the pkarr relay for `data`: the home relay URL and this
+/// device's globally reachable direct addresses (an IPv6 one or the NAT's
+/// public IPv4 endpoint), so a peer can dial straight / hole-punch before it
+/// resorts to the relay. Private LAN addresses and the device name announced
+/// over mDNS stay off the public record. Nothing while there is no home relay,
+/// which would only replace a good record with an empty one.
 pub(crate) fn published_data(data: &EndpointData) -> Option<EndpointData> {
-    let mut relays = EndpointData::default();
+    let mut published = EndpointData::default();
     for url in data.relay_urls() {
-        relays.add_relay_url(url.clone());
+        published.add_relay_url(url.clone());
     }
-    relays.has_addrs().then_some(relays)
+    let direct: Vec<std::net::SocketAddr> = data
+        .ip_addrs()
+        .copied()
+        .filter(|addr| {
+            let ip = addr.ip().to_canonical();
+            !crate::session::is_lan_ip(ip) && !ip.is_loopback() && !ip.is_unspecified()
+        })
+        .collect();
+    published.add_ip_addrs(direct);
+    published.has_addrs().then_some(published)
 }
 
 /// Publishes the home relay while it is alive; dropping it stops the task.
@@ -296,7 +308,16 @@ mod tests {
         .with_user_data("Bee's phone".parse().unwrap());
         let published = published_data(&both).expect("the relay is published");
         assert_eq!(published.relay_urls().collect::<Vec<_>>(), vec![&relay]);
-        assert_eq!(published.ip_addrs().count(), 0);
+        assert_eq!(published.ip_addrs().count(), 0, "the private LAN address stays off");
         assert!(published.user_data().is_none(), "the device name stays on the LAN");
+
+        // A global address is published, so the peer can try the direct path.
+        let global: std::net::SocketAddr = "[2001:db8::1]:4433".parse().unwrap();
+        let direct = EndpointData::from_iter([
+            iroh::TransportAddr::Ip(global),
+            iroh::TransportAddr::Relay(relay.clone()),
+        ]);
+        let published = published_data(&direct).expect("the direct address is published");
+        assert_eq!(published.ip_addrs().collect::<Vec<_>>(), vec![&global]);
     }
 }

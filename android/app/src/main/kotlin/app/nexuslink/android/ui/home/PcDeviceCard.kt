@@ -77,7 +77,7 @@ internal fun PcDeviceCardBody(
         !device.online && device.wakeState == WakeState.Waking -> stringResource(R.string.wake_waking, device.name)
         !device.online && !device.reconnect -> stringResource(R.string.link_not_reconnecting)
         !device.online && device.removedByPeer -> stringResource(R.string.link_removed_there, device.name)
-        else -> linkText(device.link)
+        else -> linkText(device.link, device.linkRoute)
     }
 
     if (size == CardSize.S) {

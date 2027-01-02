@@ -336,6 +336,7 @@ const ROLES: &[&str] = &[
     "proximityLevel",
     // The phone's signal while Settings measures "At the desk", or -999.
     "proximityRssi",
+    "linkRoute",
 ];
 const USER_ROLE: i32 = 0x0100;
 
@@ -413,6 +414,7 @@ fn role_value(device: &Row, role: &str) -> QVariant {
         "proximityReason" => {
             text(device.proximity.as_ref().and_then(|p| p.reason).map_or("", |r| r.as_str()))
         }
+        "linkRoute" => text(&device.route),
         "notifyHeldAway" => {
             QVariant::from(&device.proximity.as_ref().is_some_and(|p| p.notifications_held()))
         }
@@ -550,6 +552,7 @@ mod tests {
 
     fn device(n: u8, name: &str) -> DeviceView {
         DeviceView {
+            route: String::new(),
             id: DeviceId([n; 32]),
             info: DeviceInfo {
                 name: name.into(),

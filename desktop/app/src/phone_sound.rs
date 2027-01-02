@@ -559,6 +559,7 @@ mod tests {
         let mut state = AppState::default();
         for (id, name) in [(FIRST, "Pixel 7a"), (SECOND, "V2443A")] {
             state.devices.push(DeviceView {
+                route: String::new(),
                 id,
                 info: DeviceInfo {
                     name: name.into(),

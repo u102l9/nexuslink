@@ -59,6 +59,10 @@
     <string name="link_hotspot">Через вашу точку доступа</string>
     <string name="link_hotspot_rtt">Через вашу точку доступа · %1$d мс</string>
     <string name="link_bluetooth">По Bluetooth</string>
+    <string name="link_route_ipv6">Прямое IPv6</string>
+    <string name="link_route_holepunch">Прямое · пробой NAT</string>
+    <string name="link_route_lan">Прямое в локальной сети</string>
+    <string name="link_route_rtt">%1$s · %2$d ms</string>
     <string name="link_away">Подключено вне дома</string>
     <string name="link_connecting">Подключение…</string>
     <string name="link_offline_seen">Не в сети · был %1$s</string>

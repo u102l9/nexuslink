@@ -236,6 +236,7 @@ impl Shared {
     pub(in crate::node) fn paired_device(&self, stored: crate::store::PeerRecord) -> PairedDevice {
         PairedDevice {
             link: self.link(&stored.id, stored.last_seen),
+            route: self.link_route(&stored.id),
             can_wake: stored.wake_info.as_ref().is_some_and(|w| !w.macs.is_empty()),
             reconnect: self.reconnects(&stored.id),
             removed_by_peer: self.removed_by_peer(&stored.id),

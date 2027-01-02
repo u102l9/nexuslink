@@ -39,6 +39,8 @@ pub struct DeviceView {
     pub info: DeviceInfo,
     pub paired_at: i64,
     pub link: LinkState,
+    /// Finer connection route for the Home chip (see `PairedDevice::route`).
+    pub route: String,
     pub battery: Option<Battery>,
     pub power: PowerLevel,
     /// Whether this PC reconnects to it by itself (`Node::set_reconnect`).
@@ -79,6 +81,7 @@ impl From<PairedDevice> for DeviceView {
             info: d.info,
             paired_at: d.paired_at,
             link: d.link,
+            route: d.route,
             battery: None,
             power: PowerLevel::Basic,
             reconnect: d.reconnect,

@@ -115,13 +115,21 @@ pub(super) async fn bind_endpoint(
         builder = builder.path_selector(std::sync::Arc::new(crate::test_support::PinFirstPath::new(pinned)));
     }
     let loopback_only = crate::loopback::only();
-    if !config.away_mode || ports.is_some() || loopback_only {
+    // Keep the IP transports on every build. Away mode, or an automatic public
+    // fallback, can turn on later, and iroh can't add transports back to an
+    // endpoint that's already bound. PathChoice ranks cable, then any direct
+    // path (IPv6 3 ms ahead), then Bluetooth, and a relay last; the admission
+    // rules still refuse a non-LAN path until the device is allowed to use it.
+    // Fixed ports are the test harness's loopback setup, not a live network.
+    if ports.is_some() || loopback_only {
         builder = builder.clear_ip_transports();
     }
     #[cfg(target_os = "linux")]
     if let Some(name) = config.network_interface.as_deref().filter(|name| !name.is_empty() && !loopback_only)
     {
-        builder = crate::direct_network::bind_lan_interface(builder, name, config.away_mode)?;
+        // Include the interface's IPv6 subnets, so a global one can be dialed
+        // straight even while Away mode is off.
+        builder = crate::direct_network::bind_lan_interface(builder, name, true)?;
     }
     if loopback_only {
         builder = builder
@@ -129,11 +137,11 @@ pub(super) async fn bind_endpoint(
             .bind_addr(SocketAddr::from(([127, 0, 0, 1], ports.map_or(0, |p| p.v4))))
             .map_err(crate::error::net)?;
     } else if !config.away_mode {
+        // Portmapper stays on (the builder's default): it maps a port for UDP
+        // hole punching, which the automatic public fallback can need at any
+        // moment, without rebuilding the endpoint.
         let v4_port = ports.map_or(0, |p| p.v4);
-        builder = builder
-            .portmapper_config(PortmapperConfig::Disabled)
-            .bind_addr(SocketAddr::from(([0, 0, 0, 0], v4_port)))
-            .map_err(crate::error::net)?;
+        builder = builder.bind_addr(SocketAddr::from(([0, 0, 0, 0], v4_port))).map_err(crate::error::net)?;
     } else if let Some(ports) = ports {
         builder = builder.bind_addr(SocketAddr::from(([0, 0, 0, 0], ports.v4))).map_err(crate::error::net)?;
         let (v6, required) = ports.v6_socket();

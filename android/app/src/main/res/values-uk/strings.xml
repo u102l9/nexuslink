@@ -62,6 +62,10 @@
     <string name="link_usb_network_rtt">Через USB-мережу · %1$d мс</string>
     <string name="link_hotspot">Через вашу точку доступу</string>
     <string name="link_hotspot_rtt">Через вашу точку доступу · %1$d мс</string>
+    <string name="link_route_ipv6">Пряме IPv6</string>
+    <string name="link_route_holepunch">Пряме · пробій NAT</string>
+    <string name="link_route_lan">Пряме у локальній мережі</string>
+    <string name="link_route_rtt">%1$s · %2$d ms</string>
     <string name="link_away">Підключено поза домом</string>
     <string name="link_connecting">Підключення…</string>
     <string name="link_offline_seen">Не в мережі · востаннє %1$s</string>

@@ -2668,4 +2668,8 @@
     <string name="wifi_copied_back">Đã sao chép mật khẩu. Mật khẩu sẽ rời bảng nhớ tạm khi bạn mở lại NexusLink.</string>
     <string name="wifi_not_copied">Không sao chép được mật khẩu.</string>
     <string name="wifi_pick_it">Chọn %1$s trong cài đặt Wi-Fi.</string>
+    <string name="link_route_ipv6">IPv6 trực tiếp</string>
+    <string name="link_route_holepunch">Trực tiếp · xuyên NAT</string>
+    <string name="link_route_lan">Trực tiếp trong mạng cục bộ</string>
+    <string name="link_route_rtt">%1$s · %2$d ms</string>
 </resources>

@@ -63,6 +63,10 @@
     <string name="link_hotspot">Hotspot ile bağlı</string>
     <string name="link_hotspot_rtt">Hotspot ile bağlı · %1$d ms</string>
     <string name="link_bluetooth">Bluetooth ile</string>
+    <string name="link_route_ipv6">Doğrudan IPv6</string>
+    <string name="link_route_holepunch">Doğrudan · NAT delindi</string>
+    <string name="link_route_lan">Yerel ağda doğrudan</string>
+    <string name="link_route_rtt">%1$s · %2$d ms</string>
     <string name="link_away">Uzaktan bağlı</string>
     <string name="link_connecting">Bağlanılıyor…</string>
     <string name="link_offline_seen">Çevrimdışı · son görülme %1$s</string>

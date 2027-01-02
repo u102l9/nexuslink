@@ -1,0 +1,26 @@
+<!-- 可通过 CSS color 控制，适合状态栏 / 暗色主题 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="NexusLink">
+<title>NexusLink — 交叉链路核心</title>
+<defs>  <mask id="coreCut">
+    <rect x="0" y="0" width="1024" height="1024" fill="white"/>
+    <rect x="422" y="422" width="180" height="180" rx="54" fill="black"/>
+  </mask>
+</defs>
+  <g mask="url(#coreCut)" fill="none" stroke="currentColor" stroke-linecap="round">
+    <path d="M 268 268 C 430 400, 594 624, 756 756" stroke-width="126"/>
+    <path d="M 756 268 C 594 400, 430 624, 268 756" stroke-width="126"/>
+    <g stroke-width="26">
+      <path d="M 512 430 L 512 286"/>
+      <path d="M 512 594 L 512 738"/>
+      <path d="M 430 512 L 286 512"/>
+      <path d="M 594 512 L 738 512"/>
+    </g>
+  </g>
+  <rect x="432" y="432" width="160" height="160" rx="44" fill="currentColor"/>
+  <g fill="currentColor">
+    <circle cx="268" cy="268" r="13"/>
+    <circle cx="756" cy="756" r="13"/>
+    <circle cx="756" cy="268" r="13"/>
+    <circle cx="268" cy="756" r="13"/>
+  </g>
+</svg>

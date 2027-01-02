@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="NexusLink">
+<title>NexusLink — 交叉链路核心</title>
+<defs>
+  <linearGradient id="blueA" gradientUnits="userSpaceOnUse" x1="240" y1="220" x2="780" y2="800">
+    <stop offset="0" stop-color="#2f74bd"/><stop offset=".32" stop-color="#1b4d8c"/>
+    <stop offset=".7" stop-color="#0b2b52"/><stop offset="1" stop-color="#061a35"/>
+  </linearGradient>
+  <linearGradient id="blueB" gradientUnits="userSpaceOnUse" x1="780" y1="220" x2="240" y2="800">
+    <stop offset="0" stop-color="#2566ac"/><stop offset=".35" stop-color="#164480"/>
+    <stop offset=".72" stop-color="#092546"/><stop offset="1" stop-color="#04142c"/>
+  </linearGradient>
+  <radialGradient id="coreG" cx=".36" cy=".30" r=".78">
+    <stop offset="0" stop-color="#e6ffff"/><stop offset=".22" stop-color="#8ff7f6"/>
+    <stop offset=".58" stop-color="#22cfdd"/><stop offset="1" stop-color="#0a7f9f"/>
+  </radialGradient>
+  <radialGradient id="glowG" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#3ee6f0" stop-opacity=".85"/>
+    <stop offset=".45" stop-color="#18bcd4" stop-opacity=".38"/>
+    <stop offset="1" stop-color="#0a7fbf" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="tileG" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1a4a86"/><stop offset=".5" stop-color="#0d2c56"/>
+    <stop offset="1" stop-color="#061a35"/>
+  </linearGradient>
+</defs>
+  <g transform="translate(162,162) scale(.586)">
+  <g stroke="#54eff6" stroke-width="26" stroke-linecap="round" opacity=".95">
+      <path d="M 512 430 L 512 286"/>
+      <path d="M 512 594 L 512 738"/>
+      <path d="M 430 512 L 286 512"/>
+      <path d="M 594 512 L 738 512"/>
+    </g>
+    <path d="M 268 268 C 430 400, 594 624, 756 756" fill="none" stroke="url(#blueA)" stroke-width="126" stroke-linecap="round"/>
+    <path d="M 756 268 C 594 400, 430 624, 268 756" fill="none" stroke="url(#blueB)" stroke-width="126" stroke-linecap="round"/>
+    <rect x="432" y="432" width="160" height="160" rx="44" fill="url(#coreG)"/>
+    <rect x="432" y="432" width="160" height="160" rx="44" fill="none" stroke="#c8ffff" stroke-opacity=".55" stroke-width="4"/>
+  </g>
+</svg>

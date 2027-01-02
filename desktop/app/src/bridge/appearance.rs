@@ -364,6 +364,7 @@ mod tests {
     #[test]
     fn phone_colors_come_from_the_connected_phone_when_an_old_pairing_shares_its_name() {
         let phone = |n: u8, accent: u32, online: bool| crate::state::DeviceView {
+            route: String::new(),
             id: DeviceId([n; 32]),
             info: nexuslink_core::DeviceInfo {
                 name: "Galaxy".into(),
@@ -468,6 +469,7 @@ mod tests {
 
     fn phone_view(n: u8, name: &str, accent: Option<u32>, online: bool) -> crate::state::DeviceView {
         crate::state::DeviceView {
+            route: String::new(),
             id: DeviceId([n; 32]),
             info: nexuslink_core::DeviceInfo {
                 name: name.into(),

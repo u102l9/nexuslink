@@ -61,6 +61,10 @@
     <string name="link_hotspot">Sur votre partage de connexion</string>
     <string name="link_hotspot_rtt">Sur votre partage de connexion · %1$d ms</string>
     <string name="link_bluetooth">Par Bluetooth</string>
+    <string name="link_route_ipv6">IPv6 direct</string>
+    <string name="link_route_holepunch">Direct · NAT traversé</string>
+    <string name="link_route_lan">Direct sur le réseau local</string>
+    <string name="link_route_rtt">%1$s · %2$d ms</string>
     <string name="link_away">Connecté à distance</string>
     <string name="link_connecting">Connexion…</string>
     <string name="link_offline_seen">Hors ligne · vu %1$s</string>

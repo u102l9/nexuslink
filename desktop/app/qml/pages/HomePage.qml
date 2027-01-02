@@ -357,6 +357,7 @@ Item {
                         required property string model
                         required property bool online
                         required property string path
+                        required property string linkRoute
                         required property int rttMs
                         required property int battery
                         required property bool charging
@@ -385,6 +386,7 @@ Item {
                         Component {
                             id: phonePage
                             DeviceHome {
+                                linkRoute: deviceRow.linkRoute
                                 deviceId: deviceRow.deviceId
                                 name: deviceRow.name
                                 rawName: deviceRow.rawName
@@ -425,6 +427,7 @@ Item {
                                 os: deviceRow.os
                                 online: deviceRow.online
                                 path: deviceRow.path
+                                linkRoute: deviceRow.linkRoute
                                 rttMs: deviceRow.rttMs
                                 battery: deviceRow.battery
                                 charging: deviceRow.charging
@@ -516,6 +519,7 @@ Item {
         required property string model
         required property bool online
         required property string path
+        required property string linkRoute
         required property int rttMs
         required property int battery
         required property bool charging
@@ -578,9 +582,10 @@ Item {
         // How the phone is connected, for the phone card's chip and its one-row size.
         function linkIcon() {
             return !home.online ? Icons.unlink
-                : home.path === "usb" || home.path === "usbnet" ? Icons.usb
-                : home.path === "bluetooth" ? Icons.bluetooth
-                : home.path === "relay" ? Icons.globe
+                : home.linkRoute === "usb" || home.linkRoute === "usbnet" ? Icons.usb
+                : home.linkRoute === "bluetooth" ? Icons.bluetooth
+                : home.linkRoute === "relay" ? Icons.globe
+                : home.linkRoute === "ipv6" || home.linkRoute === "holepunch" ? Icons.globe
                 : Icons.wifi
         }
         function linkText() {
@@ -590,6 +595,12 @@ Item {
                                         : qsTr("Offline")
             // Seconds of delay say nothing useful, and a round trip of 0 isn't known yet.
             const timed = home.rttMs >= 1 && home.rttMs < 1000
+            // The direct path over the internet: IPv6 straight, or a hole
+            // punched through the NAT. Both beat the relay, and Home says so.
+            switch (home.linkRoute) {
+            case "ipv6": return timed ? qsTr("IPv6 direct · %1 ms").arg(home.rttMs) : qsTr("IPv6 direct")
+            case "holepunch": return timed ? qsTr("Direct · hole-punched · %1 ms").arg(home.rttMs) : qsTr("Direct · hole-punched")
+            }
             switch (home.path) {
             case "relay": return timed ? qsTr("Away · %1 ms").arg(home.rttMs) : qsTr("Away")
             case "bluetooth": return qsTr("Bluetooth: notifications, texts and calls")
@@ -1036,6 +1047,7 @@ Item {
         required property string os
         required property bool online
         required property string path
+        required property string linkRoute
         required property int rttMs
         required property int battery
         required property bool charging
@@ -1115,7 +1127,11 @@ Item {
                         elide: Text.ElideNone
                         text: {
                             let link = pcHome.online
-                                ? (pcHome.path === "relay"
+                                ? (pcHome.linkRoute === "ipv6"
+                                   ? (pcHome.rttMs >= 1 ? qsTr("IPv6 direct · %1 ms").arg(pcHome.rttMs) : qsTr("IPv6 direct"))
+                                   : pcHome.linkRoute === "holepunch"
+                                   ? (pcHome.rttMs >= 1 ? qsTr("Direct · hole-punched · %1 ms").arg(pcHome.rttMs) : qsTr("Direct · hole-punched"))
+                                   : pcHome.path === "relay"
                                    ? (pcHome.rttMs >= 1 ? qsTr("Away · %1 ms").arg(pcHome.rttMs) : qsTr("Away"))
                                    : (pcHome.rttMs >= 1 ? qsTr("Connected · %1 ms").arg(pcHome.rttMs) : qsTr("Connected")))
                                 : !pcHome.reconnect ? qsTr("Not reconnecting")

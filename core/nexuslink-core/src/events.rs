@@ -50,6 +50,11 @@ pub struct PairedDevice {
     /// Unix seconds.
     pub paired_at: i64,
     pub link: LinkState,
+    /// How this device is reached right now: "lan", "ipv6", "holepunch",
+    /// "relay", "usb", "usbnet", "bluetooth", "connecting" or "offline".
+    /// Finer than `link`'s `ConnectionPath` (which calls every IP path LAN),
+    /// for the connection chip on Home.
+    pub route: String,
     /// Whether a stored Wake-on-LAN address (`pc.wake_info`) is available
     /// for this device.
     pub can_wake: bool,

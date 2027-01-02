@@ -146,6 +146,7 @@ mod tests {
 
     fn paired(id: DeviceId, link: LinkState) -> PairedDevice {
         PairedDevice {
+            route: String::new(),
             id,
             info: DeviceInfo {
                 name: "Pixel".into(),

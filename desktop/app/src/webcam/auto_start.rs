@@ -227,6 +227,7 @@ mod tests {
     fn only_the_chosen_phones_camera_starts_by_itself() {
         let device = |n: u8, kind: DeviceKind, online: bool| {
             DeviceView::from(PairedDevice {
+                route: String::new(),
                 id: DeviceId([n; 32]),
                 info: DeviceInfo {
                     name: format!("Device {n}"),

@@ -9,6 +9,7 @@ use super::*;
 
 fn paired(n: u8, at: i64) -> PairedDevice {
     PairedDevice {
+        route: String::new(),
         id: DeviceId([n; 32]),
         info: DeviceInfo {
             name: format!("Phone {n}"),

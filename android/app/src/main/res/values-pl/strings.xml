@@ -63,6 +63,10 @@
     <string name="link_hotspot">Przez Twój hotspot</string>
     <string name="link_hotspot_rtt">Przez Twój hotspot · %1$d ms</string>
     <string name="link_bluetooth">Przez Bluetooth</string>
+    <string name="link_route_ipv6">Bezpośrednio IPv6</string>
+    <string name="link_route_holepunch">Bezpośrednio · dziura w NAT</string>
+    <string name="link_route_lan">Bezpośrednio w sieci lokalnej</string>
+    <string name="link_route_rtt">%1$s · %2$d ms</string>
     <string name="link_away">Połączono poza siecią lokalną</string>
     <string name="link_connecting">Łączenie…</string>
     <string name="link_offline_seen">Offline · ostatnio widziano %1$s</string>

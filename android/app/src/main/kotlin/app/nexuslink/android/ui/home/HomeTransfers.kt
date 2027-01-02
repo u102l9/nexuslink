@@ -346,13 +346,24 @@ private fun timeLeftText(seconds: Long): String = if (seconds < 60) {
 internal val LocalOnOwnHotspot = compositionLocalOf { false }
 
 @Composable
-internal fun linkText(link: Link): String {
+internal fun linkText(link: Link, route: String = ""): String {
     val onOwnHotspot = LocalOnOwnHotspot.current
-    return linkText(link, onOwnHotspot)
+    return linkText(link, onOwnHotspot, route)
+}
+
+/** The direct path over the internet, shown before the generic "Connected". */
+@Composable
+private fun linkRouteText(route: String, rttMs: UInt): String {
+    val name = when (route) {
+        "ipv6" -> stringResource(R.string.link_route_ipv6)
+        "holepunch" -> stringResource(R.string.link_route_holepunch)
+        else -> stringResource(R.string.link_route_lan)
+    }
+    return if (rttMs >= 1u) stringResource(R.string.link_route_rtt, name, rttMs.toInt()) else name
 }
 
 @Composable
-private fun linkText(link: Link, onOwnHotspot: Boolean): String = when (link) {
+private fun linkText(link: Link, onOwnHotspot: Boolean, route: String): String = when (link) {
     is Link.Online -> when {
         link.relayed -> stringResource(R.string.link_away)
         link.bluetooth -> stringResource(R.string.link_bluetooth)
@@ -368,6 +379,7 @@ private fun linkText(link: Link, onOwnHotspot: Boolean): String = when (link) {
         } else {
             stringResource(R.string.link_hotspot)
         }
+        route == "ipv6" || route == "holepunch" || route == "lan" -> linkRouteText(route, link.rttMs)
         link.rttMs >= 1u -> stringResource(R.string.link_online_rtt, link.rttMs.toInt())
         else -> stringResource(R.string.link_online)
     }

@@ -61,6 +61,10 @@
     <string name="link_hotspot">روی هات‌اسپات شما</string>
     <string name="link_hotspot_rtt">روی هات‌اسپات شما · %1$d میلی‌ثانیه</string>
     <string name="link_bluetooth">با بلوتوث</string>
+    <string name="link_route_ipv6">اتصال مستقیم IPv6</string>
+    <string name="link_route_holepunch">اتصال مستقیم · سوراخ NAT</string>
+    <string name="link_route_lan">اتصال مستقیم در شبکه محلی</string>
+    <string name="link_route_rtt">%1$s · %2$d ms</string>
     <string name="link_away">وصل از راه دور</string>
     <string name="link_connecting">در حال اتصال…</string>
     <string name="link_offline_seen">آفلاین · آخرین بار %1$s</string>

@@ -265,7 +265,7 @@ pub fn close() {
 pub fn on_event(event: &NodeEvent) {
     let device = state(|s| s.device);
     match event {
-        NodeEvent::LinkChanged { device: d, link: LinkState::Online { .. }, route: String::new() } if Some(*d) == device => {
+        NodeEvent::LinkChanged { device: d, link: LinkState::Online { .. }, .. } if Some(*d) == device => {
             if state(|s| s.gallery.status == Status::Offline) {
                 load_photos();
             }

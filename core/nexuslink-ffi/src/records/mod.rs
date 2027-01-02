@@ -35,6 +35,7 @@ pub enum Event {
         id: String,
         link: Link,
         /// Finer route for the Home chip ("lan", "ipv6", "holepunch", ...).
+        #[uniffi(default = "")]
         route: String,
     },
     PeerInfoChanged {

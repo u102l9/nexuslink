@@ -101,7 +101,7 @@ fn a_phones_word_on_being_near_is_kept_until_it_goes() {
     // Going offline forgets it, as does the session ending.
     s.apply(&NodeEvent::LinkChanged {
         device: id,
-        link: LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 4 },, route: String::new() });
+        link: LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 4 }, route: String::new() });
     s.apply(&NodeEvent::Proximity { device: id, view: Some(away) });
     s.apply(&NodeEvent::LinkChanged { device: id, link: LinkState::Offline { last_seen: None }, route: String::new() });
     assert_eq!(s.device(&id).unwrap().proximity, None);

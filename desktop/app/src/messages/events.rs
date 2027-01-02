@@ -312,7 +312,7 @@ pub fn on_event(event: &NodeEvent) {
         }
         // Read again on a new connection, not on another path for the same one: the phone
         // doesn't say what came while it was away, for the open conversation neither.
-        NodeEvent::LinkChanged { device: d, link: LinkState::Online { .. }, route: String::new() }
+        NodeEvent::LinkChanged { device: d, link: LinkState::Online { .. }, .. }
             if Some(*d) == device && core_host::link_is_news(d) =>
         {
             // A SIM may have gone from it, or come.
@@ -338,7 +338,7 @@ pub fn on_event(event: &NodeEvent) {
                 READS.run(reload);
             }
         }
-        NodeEvent::LinkChanged { device: d, link: LinkState::Offline { .. }, route: String::new() } if Some(*d) == device => {
+        NodeEvent::LinkChanged { device: d, link: LinkState::Offline { .. }, .. } if Some(*d) == device => {
             let gone = *d;
             READS.run(move || {
                 load_chat_threads();

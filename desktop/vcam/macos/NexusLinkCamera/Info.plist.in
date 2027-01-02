@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>app.nexuslink.desktop.camera-extension</string>
+	<key>CFBundleIdentifier</key>
+	<string>app.nexuslink.desktop.camera-extension</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>NexusLink Webcam</string>
+	<key>CFBundleDisplayName</key>
+	<string>NexusLink Webcam</string>
+	<key>CFBundlePackageType</key>
+	<string>SYSX</string>
+	<key>CFBundleShortVersionString</key>
+	<string>@VERSION@</string>
+	<key>CFBundleVersion</key>
+	<string>@BUNDLE_VERSION@</string>
+	<key>CMIOExtension</key>
+	<dict>
+		<key>CMIOExtensionMachServiceName</key>
+		<string>@APP_GROUP_ID@.camera-extension</string>
+	</dict>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.4</string>
+	<key>NSSystemExtensionUsageDescription</key>
+	<string>NexusLink uses a Camera Extension to provide your phone's camera as a virtual webcam to apps like Zoom, Teams, and Meet.</string>
+</dict>
+</plist>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Additional permission: LICENSES/APP-STORE-EXCEPTION.md -->
+<!-- Blue-black (cyan) for the home-screen widgets. -->
+<resources>
+    <color name="widget_surface">#FF111E33</color>
+    <color name="widget_container">#FF17263F</color>
+    <color name="widget_container_high">#FF1E3050</color>
+    <color name="widget_on_surface">#FFE8F4FF</color>
+    <color name="widget_on_surface_variant">#FFA3B9CF</color>
+    <color name="widget_primary">#FF5CE1FF</color>
+    <color name="widget_on_primary">#FF062033</color>
+    <color name="widget_primary_container">#FF123A66</color>
+    <color name="widget_on_primary_container">#FFD8F4FF</color>
+    <color name="widget_outline">#FF2A3C55</color>
+</resources>

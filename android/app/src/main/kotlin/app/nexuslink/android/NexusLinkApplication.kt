@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Additional permission: LICENSES/APP-STORE-EXCEPTION.md
+package app.nexuslink.android
+
+import android.app.Application
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.service.notification.NotificationListenerService
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import app.nexuslink.android.banking.BankingPause
+import app.nexuslink.android.core.Core
+import app.nexuslink.android.elevated.Elevated
+import app.nexuslink.android.notifications.NotificationListener
+import app.nexuslink.android.service.ConnectionService
+import app.nexuslink.android.tasks.TaskReminderRules
+import app.nexuslink.android.tasks.TaskReminders
+import app.nexuslink.android.ui.Preferences
+import app.nexuslink.android.update.AppUpdater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+/** Starts the core with the process and keeps it for the app's lifetime. */
+class NexusLinkApplication : Application(), DefaultLifecycleObserver {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @Volatile private var initializedCore: Core? = null
+
+    val core: Core by lazy { Core(this, scope).also { initializedCore = it } }
+
+    /** Returns [core] if already initialized without triggering lazy startup on callers. */
+    fun coreIfInitialized(): Core? = initializedCore
+
+    /** Updates from GitHub releases (release builds only). */
+    val updater: AppUpdater by lazy { AppUpdater(this) }
+
+    private var pendingStopJob: Job? = null
+
+    private val prefListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == Preferences.BACKGROUND_SERVICE_ENABLED) {
+                Elevated.syncWatchdog()
+                if (Preferences.isBackgroundServiceEnabled(this)) {
+                    pendingStopJob?.cancel()
+                    pendingStopJob = null
+                } else {
+                    if (!isInForeground()) {
+                        scheduleStop()
+                    }
+                }
+            } else if (key == Preferences.USB_ONLY) {
+                Elevated.syncWatchdog()
+            }
+        }
+
+    override fun onCreate() {
+        super<Application>.onCreate()
+        // First, so a crash anywhere after is kept.
+        app.nexuslink.android.diag.Crashes.install(this)
+        // Before anything reads a setting: Android restored them from another phone, or before a reset.
+        Preferences.forgetOldPhone(this)
+        // Before anything reads whether NexusLink is quit: Android's Stop button counts as that.
+        app.nexuslink.android.service.AndroidStop.noteAtStart(this)
+        // Before the core starts: its network code reads the phone's DNS servers.
+        app.nexuslink.android.core.AndroidContext.install(this)
+        // Before anything reads a setting: an import of another phone's, if the app stopped during it.
+        runCatching { app.nexuslink.android.settings.SettingsImport.resume(this) }
+            .onFailure { app.nexuslink.android.diag.Crashes.caught(this, "SettingsImport.resume", it) }
+        // Before Elevated: it waits while paused for a banking app.
+        if (BuildConfig.BANKING_PAUSE) {
+            BankingPause.init(this)
+            BankingPause.restoreIfStranded(this)
+        }
+        // The media volume, if the app stopped while the phone's sound played on the PC.
+        app.nexuslink.android.mirror.PhoneQuiet.end(this)
+        // The rotation, if it stopped while a PC had the phone turned.
+        app.nexuslink.android.mirror.PhoneRotation.giveBack(this)
+        // The call volume, if it stopped while a call's sound was on a PC (#133).
+        app.nexuslink.android.calls.CallEarpiece.end(this)
+        Elevated.init(this)
+        // Hide the phone's on-screen keyboard while a PC types on it (#921).
+        app.nexuslink.android.mirror.SoftKeyboardHider.init(this)
+        // Assist only while a PC uses the phone, if the user chose that (#400).
+        app.nexuslink.android.banking.AssistOnDemand.init(this)
+        // Assist's service hidden from other apps while it's off (#931); after
+        // the two above, which may turn it back on.
+        app.nexuslink.android.mirror.AssistListing.init(this)
+        // What the phone offers PCs follows Elevated starting and stopping.
+        Elevated.onChange = {
+            core.refreshNotificationAccess()
+            core.onElevatedChanged()
+            app.nexuslink.android.mirror.PhoneRotation.giveBack(this)
+            app.nexuslink.android.banking.AssistOnDemand.reconcile(this)
+        }
+        Elevated.onClipboardChanged = { text, html, timestampMs -> core.onElevatedClipboardChanged(text, html, timestampMs) }
+        Elevated.onSensitiveCopied = { text, timestampMs -> core.onElevatedSensitiveCopied(text, timestampMs) }
+        Elevated.onClipboardImageChanged = { event -> core.onElevatedClipboardImageChanged(event) }
+        Elevated.onInputBlocked = { core.onElevatedInputBlocked() }
+        // The phone's screen, dark for PCs, lit again on the phone (#1424).
+        Elevated.onScreenLitHere = { core.screenLitHere(app.nexuslink.core.ScreenLit.PICKED_UP) }
+
+        // A build the phone sees in a feed is passed on to its PCs.
+        updater.onFeedSeen = { channel, version -> core.announceUpdate(channel, version) }
+
+        // After Quit, opening NexusLink in any way starts it again.
+        registerActivityLifecycleCallbacks(ResumeOnOpen(::resumeAfterQuit))
+        // What a PC's taps may reach (its own screens are for the phone's owner).
+        registerActivityLifecycleCallbacks(app.nexuslink.android.mirror.PcInput.Screens)
+        ProcessLifecycleOwner.get().lifecycle.addObserver(this)
+        getSharedPreferences("appearance", Context.MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(prefListener)
+
+        // Desk clock reminders (#1470): the alarm is gone after a force stop or when Android's
+        // exact alarm permission is taken away. A moment later, so an alarm that started the
+        // app is handled as itself.
+        scope.launch {
+            delay(REMINDERS_DELAY_MS)
+            TaskReminders.check(this@NexusLinkApplication, TaskReminderRules.Trigger.Check)
+        }
+
+        // USB-only starts through UsbWakeReceiver or a visible activity, not a widget redraw.
+        fun startInBackground() {
+            if (Preferences.canReconnectInBackground(this)) core.start()
+        }
+        if (Preferences.canReconnectInBackground(this)) {
+            android.view.Choreographer.getInstance().postFrameCallback {
+                scope.launch { startInBackground() }
+            }
+            scope.launch {
+                delay(120)
+                startInBackground()
+            }
+        }
+    }
+
+    override fun onStart(owner: LifecycleOwner) {
+        pendingStopJob?.cancel()
+        pendingStopJob = null
+        core.start()
+        app.nexuslink.android.wifi.WifiOffers.askAgain(this)
+    }
+
+    override fun onStop(owner: LifecycleOwner) {
+        // Android may end the app without warning from here on.
+        runCatching { app.nexuslink.core.flushHealth() }
+        if (!Preferences.isBackgroundServiceEnabled(this) || Preferences.isUsbOnlyEnabled(this)) {
+            scheduleStop()
+        }
+    }
+
+    fun onBackgroundServiceDisabled() {
+        if (!isInForeground()) {
+            scheduleStop()
+        }
+    }
+
+    fun quitApp(): Job {
+        Preferences.setAppQuit(this, true)
+        Elevated.disarmWatchdog()
+        app.nexuslink.android.mirror.SoftKeyboardHider.onReset()
+        pendingStopJob?.cancel()
+        pendingStopJob = null
+        NotificationListener.setPcActive(false)
+        NotificationListener.instance?.requestUnbind()
+        ConnectionService.stop(this)
+        listOf(
+            app.nexuslink.android.mirror.MirrorService::class.java,
+            app.nexuslink.android.mirror.PhoneScreenService::class.java,
+            app.nexuslink.android.recorder.RecorderService::class.java,
+            app.nexuslink.android.mic.MicService::class.java,
+            app.nexuslink.android.webcam.WebcamService::class.java,
+            app.nexuslink.android.calls.CallAudioService::class.java,
+        ).forEach { stopService(Intent(this, it)) }
+        val stopped = core.stop(closed = true)
+        return scope.launch {
+            stopped.join()
+            Elevated.stop()
+            app.nexuslink.android.mirror.PhoneScreenShare.clearOthers(getSystemService(NotificationManager::class.java))
+        }
+    }
+
+    fun resumeAfterQuit() {
+        if (!Preferences.isAppQuit(this)) return
+        Preferences.setAppQuit(this, false)
+        if (NotificationListener.hasAccess(this)) {
+            NotificationListenerService.requestRebind(ComponentName(this, NotificationListener::class.java))
+        }
+        core.start()
+    }
+
+    /**
+     * The user tapped a tile or widget: after Android's Stop button that starts NexusLink again.
+     * After Quit in the app it doesn't. Whether it did. Android allows a foreground service here.
+     */
+    fun resumeAfterAndroidStop(): Boolean {
+        if (!Preferences.isStoppedByAndroid(this)) return false
+        resumeAfterQuit()
+        ConnectionService.start(this, fromForeground = false, allowForegroundFallback = true)
+        return true
+    }
+
+    private fun isInForeground(): Boolean =
+        ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
+    private fun isStopEligible(): Boolean =
+        !isInForeground() && (!Preferences.isBackgroundServiceEnabled(this) || isUsbOnlyIdle())
+
+    /** USB only with no PC on the cable: nothing to keep running; the PC starts it again. */
+    private fun isUsbOnlyIdle(): Boolean =
+        Preferences.isUsbOnlyEnabled(this) && core.state.value.devices.none { it.online }
+
+    /** The connection service ended because USB only has no PC to serve. */
+    fun onUsbIdle() {
+        if (!isInForeground()) scheduleStop()
+    }
+
+    private fun scheduleStop() {
+        pendingStopJob?.cancel()
+        pendingStopJob = scope.launch(Dispatchers.IO) {
+            delay(STOP_DELAY_MS)
+            if (!isStopEligible()) return@launch
+
+            while (core.busy.value) {
+                core.busy.first { !it }
+                delay(STOP_IDLE_DEBOUNCE_MS)
+                if (!isStopEligible()) return@launch
+            }
+
+            if (isStopEligible()) {
+                core.stop()
+            }
+        }
+    }
+
+    companion object {
+        const val STOP_DELAY_MS = 5_000L
+        private const val REMINDERS_DELAY_MS = 5_000L
+        const val STOP_IDLE_DEBOUNCE_MS = 2_000L
+    }
+}

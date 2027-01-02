@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Additional permission: LICENSES/APP-STORE-EXCEPTION.md -->
+<resources>
+    <!-- The ice page: its surfaceContainer (docs/design/tokens.json, ui/theme/Theme.kt). -->
+    <color name="surface">#E0EDF9</color>
+    <!-- The sign on a phone that another one sees (mirror/ShownSign.kt): Bloom honey's primary, light and dark. -->
+    <color name="shown_sign">#0B5FA8</color>
+    <color name="shown_sign_text">#FFFFFF</color>
+    <color name="shown_sign_night">#5CE1FF</color>
+    <color name="shown_sign_text_night">#062033</color>
+</resources>

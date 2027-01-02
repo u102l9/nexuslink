@@ -1,0 +1,35 @@
+[Desktop Entry]
+Type=Application
+Version=1.4
+Name=NexusLink
+GenericName=Phone Link
+Comment=Connect your Android phone and Linux PC over LAN
+Exec=nexuslink-desktop %U
+Icon=nexuslink
+Terminal=false
+Categories=Network;FileTransfer;Telephony;
+Keywords=android;phone;sync;clipboard;notifications;files;mirror;sms;calls;
+StartupNotify=true
+StartupWMClass=nexuslink
+MimeType=x-scheme-handler/nexuslink;x-scheme-handler/tel;x-scheme-handler/sms;x-scheme-handler/smsto;x-scheme-handler/geo;
+Actions=send-files;send-clipboard;find-phone;take-photo;open-timeline;
+
+[Desktop Action send-files]
+Name=Send files to phone
+Exec=nexuslink-desktop --task send-files
+
+[Desktop Action send-clipboard]
+Name=Send clipboard to phone
+Exec=nexuslink-desktop --task send-clipboard
+
+[Desktop Action find-phone]
+Name=Find phone
+Exec=nexuslink-desktop --task find-phone
+
+[Desktop Action take-photo]
+Name=Take photo with phone
+Exec=nexuslink-desktop --task take-photo
+
+[Desktop Action open-timeline]
+Name=Open Timeline
+Exec=nexuslink-desktop --task open-timeline

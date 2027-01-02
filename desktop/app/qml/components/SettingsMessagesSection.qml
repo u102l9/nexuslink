@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Additional permission: LICENSES/APP-STORE-EXCEPTION.md
+import QtQuick
+import app.nexuslink
+
+// Settings, Messages: texts and chats, read and reply.
+SettingsSection {
+    required property Item page
+    required property SettingsLogic settingsLogic
+    required property OnDemand textsBackupSaver
+    required property OnDemand clearOneSheet
+
+    settingsSection: "messages"
+    iconPath: page.category("messages").icon
+    title: page.sectionTitle("messages")
+    subtitle: page.category("messages").subtitle
+    groupLabel: page.groupLabelFor("messages")
+    onePage: page.onePage
+    shown: page.sectionShown("messages")
+    isNew: page.newSections.indexOf("messages") >= 0
+    chipKind: page.statusOf("messages").kind
+    chipText: page.statusOf("messages").text
+    prefetch: page.buildRest
+    onToggled: page.toggleSection("messages")
+
+    SettingsBody {
+        FeatureDeviceCards {
+            width: parent.width
+            logic: settingsLogic
+            kinds: ["phone", "tablet"]
+            rows: page.featureRows.messages
+            uses: ["sms", "contacts"]
+            onOpenPermissions: page.showSection("permissions")
+        }
+
+        Card {
+            width: parent.width
+            Column {
+                width: parent.width
+                // Mark read on the phone
+                ListRow {
+                    width: parent.width
+                    iconPath: StrokeIcons.messages
+                    title: qsTranslate("SettingsPage", "Sync read state with the phone")
+                    newKey: "mark-read-on-phone"
+                    description: qsTranslate("SettingsPage", "Read or unread here is the same on the phone. Google Messages may keep its own badge.")
+                    Toggle {
+                        label: qsTranslate("SettingsPage", "Sync read state with the phone")
+                        checked: Preferences.markReadOnPhone
+                        onToggled: (on) => Preferences.markReadOnPhone = on
+                    }
+                }
+
+                Divider { width: parent.width }
+
+                // Show chat apps in Messages (#865)
+                ListRow {
+                    width: parent.width
+                    iconPath: StrokeIcons.messages
+                    title: qsTranslate("SettingsPage", "Show chat apps in Messages")
+                    description: qsTranslate("SettingsPage", "From apps like Telegram and WhatsApp. Their notifications show either way.")
+                    Toggle {
+                        label: qsTranslate("SettingsPage", "Show chat apps in Messages")
+                        checked: Preferences.showChatAppsInMessages
+                        onToggled: (on) => Preferences.showChatAppsInMessages = on
+                    }
+                }
+            }
+        }
+
+        // Texts and calls backup (#755): what each phone's backup holds, and saving it as a file.
+        Card {
+            width: parent.width
+            visible: page.textsBackupPhoneIds.length > 0
+            Column {
+                width: parent.width
+                Glides {}
+                ListRow {
+                    width: parent.width
+                    iconPath: StrokeIcons.history
+                    objectName: "texts-backup"
+                    title: qsTranslate("SettingsPage", "Texts and calls backup")
+                    description: Qt.platform.os === "linux"
+                        ? qsTranslate("SettingsPage", "Copies new texts, picture messages and calls to this PC once a day. Only your account's file permissions protect them.")
+                        : qsTranslate("SettingsPage", "Copies new texts, picture messages and calls to this PC once a day, encrypted. A file you save with Save as file isn't encrypted.")
+                }
+                Repeater {
+                    // By id: the status changes as the backup reads, and rebuilding
+                    // the rows would drop a click on a button.
+                    model: SyncModel { rows: page.textsBackupPhoneIds.split(",") }
+                    delegate: Column {
+                        id: textsDelegate
+                        required property string rid
+                        readonly property var phone: page.textsBackupPhones.find((p) => p.id === rid) || ({})
+                        readonly property string lastText: phone.lastBackup > 0
+                            ? qsTranslate("SettingsPage", "Last backup %1").arg(new Date(phone.lastBackup).toLocaleString(Qt.locale(), Locale.ShortFormat))
+                            : ""
+                        width: parent.width
+                        Divider { width: parent.width }
+                        ListRow {
+                            width: parent.width
+                            iconPath: StrokeIcons.phone
+                            title: textsDelegate.phone.name
+                            description: [textsDelegate.phone.status, textsDelegate.lastText, textsDelegate.phone.note]
+                                .filter((t) => t && t.length > 0).join("\n")
+                            Row {
+                                spacing: 8
+                                Button {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    variant: "text"
+                                    size: "sm"
+                                    iconPath: Icons.refresh
+                                    text: qsTranslate("SettingsPage", "Back up now")
+                                    visible: Boolean(textsDelegate.phone.allowed)
+                                    enabled: Boolean(textsDelegate.phone.online) && !textsDelegate.phone.busy
+                                    onClicked: TextsBackup.backUpNow(textsDelegate.phone.id)
+                                }
+                                Button {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    variant: "tonal"
+                                    size: "sm"
+                                    text: qsTranslate("SettingsPage", "Save as file")
+                                    visible: Boolean(textsDelegate.phone.exists)
+                                    enabled: !textsDelegate.phone.busy
+                                    onClicked: {
+                                        const picker = textsBackupSaver.load()
+                                        picker.deviceId = textsDelegate.phone.id
+                                        picker.selectedFile = TextsBackup.suggestedFile(textsDelegate.phone.id,
+                                            new Date().toLocaleDateString(Qt.locale(), "yyyy-MM-dd"))
+                                        picker.open()
+                                    }
+                                }
+                                Button {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    variant: "text"
+                                    size: "sm"
+                                    text: qsTranslate("SettingsPage", "Delete")
+                                    visible: Boolean(textsDelegate.phone.exists)
+                                    enabled: !textsDelegate.phone.busy
+                                    onClicked: {
+                                        const id = textsDelegate.phone.id
+                                        // Paired, its switch goes off too, or the next backup would copy it all again.
+                                        const paired = Boolean(textsDelegate.phone.paired)
+                                        clearOneSheet.load().ask(
+                                            qsTranslate("SettingsPage", "Delete the backup of %1?").arg(textsDelegate.phone.name),
+                                            paired
+                                                ? qsTranslate("SettingsPage", "The copy of its texts, picture messages and calls on this PC is deleted for good, and Back up texts and calls is turned off for it. The phone keeps its own, and files you saved stay.")
+                                                : qsTranslate("SettingsPage", "The copy of its texts, picture messages and calls on this PC is deleted for good. The phone keeps its own, and files you saved stay."),
+                                            () => {
+                                                if (paired)
+                                                    AppController.setDeviceToggle(id, "backup", false)
+                                                TextsBackup.deleteBackup(id)
+                                            }, qsTranslate("SettingsPage", "Delete"))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Contacts backup (#1591): when each phone's last ran, and where its file is.
+        Card {
+            objectName: "contactsBackupCard"
+            width: parent.width
+            visible: page.contactsBackupPhoneIds.length > 0
+            Column {
+                width: parent.width
+                Glides {}
+                ListRow {
+                    width: parent.width
+                    iconPath: StrokeIcons.person
+                    objectName: "contacts-backup"
+                    title: qsTranslate("SettingsPage", "Contacts backup")
+                    description: qsTranslate("SettingsPage", "When your contacts change, saves them as a vCard file in Documents, not encrypted. Keeps the newest five.")
+                }
+                Repeater {
+                    // By id, like the texts and calls backup's rows.
+                    model: SyncModel { rows: page.contactsBackupPhoneIds.split(",") }
+                    delegate: Column {
+                        id: contactsDelegate
+                        required property string rid
+                        readonly property var phone: page.contactsBackupPhones.find((p) => p.id === rid) || ({})
+                        readonly property string lastText: phone.lastBackup > 0
+                            ? qsTranslate("SettingsPage", "Last backup %1").arg(new Date(phone.lastBackup).toLocaleString(Qt.locale(), Locale.ShortFormat))
+                            : ""
+                        width: parent.width
+                        Divider { width: parent.width }
+                        ListRow {
+                            objectName: "contactsBackup:" + contactsDelegate.rid
+                            width: parent.width
+                            iconPath: StrokeIcons.phone
+                            title: contactsDelegate.phone.name
+                            description: [contactsDelegate.phone.status, contactsDelegate.lastText, contactsDelegate.phone.note]
+                                .filter((t) => t && t.length > 0).join("\n")
+                            Row {
+                                spacing: 8
+                                Button {
+                                    objectName: "contactsBackupNow:" + contactsDelegate.rid
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    variant: "text"
+                                    size: "sm"
+                                    iconPath: Icons.refresh
+                                    text: qsTranslate("SettingsPage", "Back up now")
+                                    visible: Boolean(contactsDelegate.phone.allowed)
+                                    enabled: Boolean(contactsDelegate.phone.online) && !contactsDelegate.phone.busy
+                                    onClicked: ContactsBackup.backUpNow(contactsDelegate.phone.id)
+                                }
+                                Button {
+                                    objectName: "contactsBackupShow:" + contactsDelegate.rid
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    variant: "tonal"
+                                    size: "sm"
+                                    text: qsTranslate("SettingsPage", "Show in folder")
+                                    visible: Boolean(contactsDelegate.phone.exists)
+                                    onClicked: ContactsBackup.showFile(contactsDelegate.phone.id)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        RelatedLink {
+            text: qsTranslate("SettingsPage", "Copy one-time codes is in")
+            linkText: page.sectionTitle("clipboard")
+            onActivated: page.showSection("clipboard")
+        }
+    }
+}

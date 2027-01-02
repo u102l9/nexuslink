@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Additional permission: LICENSES/APP-STORE-EXCEPTION.md -->
+<!-- Ice (blue/cyan) for the home-screen widgets. -->
+<resources>
+    <color name="widget_surface">#FFF4F9FF</color>
+    <color name="widget_container">#FFE0EDF9</color>
+    <color name="widget_container_high">#FFD4E5F5</color>
+    <color name="widget_on_surface">#FF10243B</color>
+    <color name="widget_on_surface_variant">#FF3B5064</color>
+    <color name="widget_primary">#FF0B5FA8</color>
+    <color name="widget_on_primary">#FFFFFFFF</color>
+    <color name="widget_primary_container">#FFD8ECFF</color>
+    <color name="widget_on_primary_container">#FF06203A</color>
+    <color name="widget_outline">#FFBED3E4</color>
+</resources>

@@ -167,9 +167,9 @@ jobs:
           set -o pipefail
           bash ./gradlew --no-daemon testGithubDebugUnitTest assembleGithubRelease \
             -Pnexuslink.unsigned=true -Pnexuslink.abis=arm64-v8a,armeabi-v7a 2>&1 | tee gradle.log || {
-            { grep -A25 "What went wrong" gradle.log || true; tail -45 gradle.log; } | while IFS= read -r l; do
+            { grep -A40 "What went wrong" gradle.log || true; tail -60 gradle.log; } | while IFS= read -r l; do
               case "$l" in
-                *error:*|*Error:*|*ERROR*|*FAILURE:*|*FAILED*|*What\ went\ wrong*|*Execution\ failed*|*AAPT*) echo "::error::$l" ;;
+                *e:\ *|*error:*|*Error:*|*ERROR*|*FAILURE:*|*FAILED*|*What\ went\ wrong*|*Execution\ failed*|*AAPT*) echo "::error::$l" ;;
                 *) echo "$l" ;;
               esac
             done

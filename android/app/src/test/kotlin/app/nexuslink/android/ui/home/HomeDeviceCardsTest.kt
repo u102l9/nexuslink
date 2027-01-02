@@ -33,7 +33,7 @@ class HomeDeviceCardsTest {
 
     private fun CoreState.cards() = homeDeviceCards(devices).map { it.id }
 
-    private fun CoreState.link(id: String, link: Link) = reduce(Event.LinkChanged(id, link, ""))
+    private fun CoreState.link(id: String, link: Link) = reduce(Event.LinkChanged(id, link))
 
     @Test
     fun withNothingConnectedPcsComeFirstInPairingOrder() {

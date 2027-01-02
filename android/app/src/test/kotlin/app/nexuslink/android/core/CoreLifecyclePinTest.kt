@@ -60,9 +60,9 @@ class CoreLifecyclePinTest {
     private val startLog: List<Event> = listOf(
         Event.DeviceAdded(paired(PC, "Desk", DeviceKind.DESKTOP, 10)),
         Event.DeviceAdded(paired(LAPTOP, "Laptop", DeviceKind.LAPTOP, 20)),
-        Event.LinkChanged(PC, online(), ""),
+        Event.LinkChanged(PC, online()),
         Event.Capabilities(PC, listOf(Feature("files.send", FeatureStatus.Available))),
-        Event.LinkChanged(LAPTOP, online(), ""),
+        Event.LinkChanged(LAPTOP, online()),
         // Events the UI doesn't show: delivered, never folded.
         Event.ClipboardHistoryChanged,
         Event.ContactsChanged(PC),
@@ -122,7 +122,7 @@ class CoreLifecyclePinTest {
         val after = listener.state
 
         // A late event from the removed device's old session.
-        listener.onEvent(Event.LinkChanged(LAPTOP, online(), ""))
+        listener.onEvent(Event.LinkChanged(LAPTOP, online()))
         listener.onEvent(Event.Capabilities(LAPTOP, listOf(Feature("files.send", FeatureStatus.Available))))
 
         assertSame(after, listener.state)

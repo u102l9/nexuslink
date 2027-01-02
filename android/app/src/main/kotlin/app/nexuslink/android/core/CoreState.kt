@@ -168,8 +168,6 @@ data class Device(
     val accent: UInt? = null,
     val pairedAt: Long,
     val link: Link,
-    /** Finer route for the Home chip: "lan", "ipv6", "holepunch", "relay", ... */
-    val route: String = "",
     val canWake: Boolean = false,
     val wakeState: WakeState = WakeState.Idle,
     /** Whether this phone reconnects to it by itself; off after "Stop reconnecting". */
@@ -197,6 +195,8 @@ data class Device(
     val contactsBackupAllowed: Boolean = false,
     /** What of this phone it may not use: the names in [app.nexuslink.android.ui.settings.DeviceAccess] the user turned off. */
     val accessOff: Set<String> = emptySet(),
+    /** Finer route for the Home chip: "lan", "ipv6", "holepunch", "relay", ... */
+    val route: String = "",
 ) {
     /** A paired phone or tablet rather than a PC. */
     val isAndroid: Boolean

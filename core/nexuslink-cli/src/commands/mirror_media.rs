@@ -724,7 +724,7 @@ async fn mirror_begins(
                     }
                     bail!("it was declined, or ended before it began");
                 }
-                Ok(NodeEvent::LinkChanged { device: d, link: LinkState::Offline { .. }, route: String::new() }) if d == device => {
+                Ok(NodeEvent::LinkChanged { device: d, link: LinkState::Offline { .. }, .. }) if d == device => {
                     bail!("the device went offline")
                 }
                 Ok(_) | Err(RecvError::Lagged(_)) => {}

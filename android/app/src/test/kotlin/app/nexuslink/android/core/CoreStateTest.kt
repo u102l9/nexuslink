@@ -214,7 +214,7 @@ class CoreStateTest {
 
         val initialInfo = DeviceInfo("Pixel", DeviceKind.PHONE, "android", "16", "Pixel 9", 0xFF4F7A4Eu)
         var state = CoreState().reduce(
-            Event.DeviceAdded(PairedDevice("p1", initialInfo, 100L, Link.Online(relayed = false, usb = true, rttMs = 4u), false, true)),
+            Event.DeviceAdded(PairedDevice(id = "p1", info = initialInfo, pairedAt = 100L, link = Link.Online(relayed = false, usb = true, rttMs = 4u), canWake = false, reconnect = true)),
         )
         assertEquals(0xFF4F7A4Eu, state.device("p1")!!.accent)
 

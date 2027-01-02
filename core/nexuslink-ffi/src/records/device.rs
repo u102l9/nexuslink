@@ -140,10 +140,6 @@ pub struct PairedDevice {
     /// Unix seconds.
     pub paired_at: i64,
     pub link: Link,
-    /// Finer route for the Home chip: "lan", "ipv6", "holepunch", "relay",
-    /// "usb", "usbnet", "bluetooth", "connecting" or "offline".
-    #[uniffi(default = "")]
-    pub link_route: String,
     /// Whether this phone has stored Wake-on-LAN addresses for this PC.
     pub can_wake: bool,
     /// Whether this device reconnects to it by itself (`set_reconnect`).
@@ -151,6 +147,11 @@ pub struct PairedDevice {
     /// Whether it removed this device over there. Nothing dials it until it's paired again.
     #[uniffi(default = false)]
     pub removed_by_peer: bool,
+
+    /// Finer route for the Home chip: "lan", "ipv6", "holepunch", "relay",
+    /// "usb", "usbnet", "bluetooth", "connecting" or "offline".
+    #[uniffi(default = "")]
+    pub link_route: String,
 }
 
 /// A device paired again after a reinstall gave it a new ID.

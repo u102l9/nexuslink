@@ -243,12 +243,12 @@ pub fn dismiss_arrival(device: DeviceId) {
 pub fn on_event(event: &NodeEvent) {
     match event {
         NodeEvent::Transfer(t) => on_transfer(t),
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } => {
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } => {
             let stopped = state(|s| s.stop(Some(*device)));
             cancel(stopped);
             changed();
         }
-        NodeEvent::LinkChanged { device, link: LinkState::Online { .. } } => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. } => {
             let retry = state(|s| {
                 let tray = s.tray.as_mut().filter(|t| t.window.device == *device)?;
                 for listing in [&mut tray.photos, &mut tray.files] {

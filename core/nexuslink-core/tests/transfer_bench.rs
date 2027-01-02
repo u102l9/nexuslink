@@ -77,7 +77,7 @@ async fn paired() -> Pair {
     phone.pairing_join(&uri.to_uri()).await.unwrap();
     let online = async |events: &mut Receiver<NodeEvent>, peer: DeviceId| {
         wait(events, Duration::from_secs(15), |e| match e {
-            NodeEvent::LinkChanged { device, link: LinkState::Online { .. } } if *device == peer => Some(()),
+            NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. } if *device == peer => Some(()),
             _ => None,
         })
         .await

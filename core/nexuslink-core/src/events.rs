@@ -139,6 +139,9 @@ pub enum NodeEvent {
     LinkChanged {
         device: DeviceId,
         link: LinkState,
+        /// Finer route for the Home chip: "lan", "ipv6", "holepunch",
+        /// "relay", "usb", "usbnet" or "bluetooth".
+        route: String,
     },
     PeerInfoChanged {
         device: DeviceId,

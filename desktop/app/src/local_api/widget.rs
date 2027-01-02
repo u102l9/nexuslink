@@ -505,7 +505,7 @@ mod tests {
         );
 
         let link = |rtt_ms| LinkState::Online { path: ConnectionPath::Lan, rtt_ms };
-        s.apply(&NodeEvent::LinkChanged { device: id, link: link(4) });
+        s.apply(&NodeEvent::LinkChanged { device: id, link: link(4), route: String::new() });
         s.apply(&NodeEvent::Battery {
             device: id,
             battery: Battery {
@@ -528,7 +528,7 @@ mod tests {
         assert_eq!(online[0]["battery"]["level"], 84);
 
         // The round trip isn't shown, so it's no change.
-        s.apply(&NodeEvent::LinkChanged { device: id, link: link(90) });
+        s.apply(&NodeEvent::LinkChanged { device: id, link: link(90), route: String::new() });
         assert_eq!(devices_json(&s), online);
     }
 

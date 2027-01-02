@@ -207,7 +207,11 @@ fn resync_events(node: &Node, missed: Vec<NodeEvent>) -> Vec<Event> {
     });
     let mut events = Vec::with_capacity(devices.len() * 5 + 1 + missed.len());
     for d in devices {
-        events.push(Event::LinkChanged { id: d.id.to_string(), link: d.link.into() });
+        events.push(Event::LinkChanged {
+            id: d.id.to_string(),
+            link: d.link.into(),
+            route: d.route,
+        });
         events.push(Event::WakeInfoChanged { id: d.id.to_string(), can_wake: d.can_wake });
         events.push(Event::ReconnectChanged { id: d.id.to_string(), on: d.reconnect });
         events.push(Event::RemovedByPeer { id: d.id.to_string(), removed: d.removed_by_peer });

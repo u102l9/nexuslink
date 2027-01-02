@@ -240,7 +240,7 @@ async fn clipboard_images_go_both_ways_with_consent() {
 
     pc.node.shutdown().await;
     wait_for(&mut phone, "PC offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == pc_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == pc_id => Some(()),
         _ => None,
     })
     .await;
@@ -435,7 +435,7 @@ async fn a_copied_picture_waits_for_a_device_only_once() {
     let phone_id = phone.node.device_id();
     phone.node.shutdown().await;
     wait_for(&mut pc, "phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;

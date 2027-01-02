@@ -72,7 +72,7 @@ pub(super) fn must_say_again(
     news: impl Fn(&DeviceId) -> bool,
 ) -> bool {
     match event {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { .. } } => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. } => {
             *device == typing && news(device)
         }
         NodeEvent::Capabilities(matrix) if matrix.device == typing => {

@@ -87,12 +87,12 @@ pub fn on_event(event: &NodeEvent) {
         NodeEvent::PhotosChanged { device } if Some(*device) == page_device => {
             reload_quiet();
         }
-        NodeEvent::LinkChanged { device, link: LinkState::Online { .. } } if Some(*device) == page_device => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. } if Some(*device) == page_device => {
             if gallery_state(|s| s.status != Status::Ready) {
                 reload();
             }
         }
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } => {
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } => {
             if crate::settings::clear_photo_thumbnails_on_disconnect() {
                 clear_device_cache(*device);
             } else if Some(*device) == page_device {

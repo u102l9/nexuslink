@@ -44,7 +44,7 @@ async fn sent_on_connect_after_online(
     with_timeout("state sent on connect", async {
         while !online || seen.len() < expected {
             match dev.events.recv().await {
-                Ok(NodeEvent::LinkChanged { device, link: LinkState::Online { .. } }) if device == peer => {
+                Ok(NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. }) if device == peer => {
                     online = true;
                 }
                 Ok(event) => {
@@ -97,7 +97,7 @@ async fn state_sent_on_connect_comes_after_the_peer_is_online() {
             phone.node.set_reconnect(pc_id, false).unwrap();
             for (dev, peer) in [(&mut phone, pc_id), (&mut pc, phone_id)] {
                 wait_for(dev, "peer offline", |e| match e {
-                    NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == peer => {
+                    NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == peer => {
                         Some(())
                     }
                     _ => None,

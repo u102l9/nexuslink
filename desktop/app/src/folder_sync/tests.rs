@@ -1684,7 +1684,7 @@ async fn wait_online_peer(events: &mut tokio::sync::broadcast::Receiver<NodeEven
     loop {
         let left = deadline.saturating_duration_since(tokio::time::Instant::now());
         assert!(!left.is_zero(), "timed out waiting for peer to come online");
-        if let Ok(Ok(NodeEvent::LinkChanged { device, link: LinkState::Online { .. } })) =
+        if let Ok(Ok(NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. })) =
             tokio::time::timeout(left, events.recv()).await
             && device == peer
         {

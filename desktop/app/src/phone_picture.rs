@@ -394,7 +394,7 @@ fn asked_on_session(device: DeviceId, epoch: u64) -> bool {
 pub fn on_event(event: &NodeEvent) {
     match event {
         NodeEvent::Wallpaper { device, wallpaper } => arrived(*device, wallpaper),
-        NodeEvent::LinkChanged { device, link } => {
+        NodeEvent::LinkChanged { device, link, .. } => {
             // Another path on the same session: the phone still watches, and
             // asking again would only make it read and send the picture anew.
             let epoch = matches!(link, LinkState::Online { .. })

@@ -1189,7 +1189,7 @@ pub fn on_event(event: &NodeEvent) {
                 hurry_poller();
             }
         }
-        NodeEvent::LinkChanged { device, link: LinkState::Online { .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. }
             if core_host::link_is_news(device) =>
         {
             let synced = settings::folder_sync_rules()

@@ -168,6 +168,8 @@ data class Device(
     val accent: UInt? = null,
     val pairedAt: Long,
     val link: Link,
+    /** Finer route for the Home chip: "lan", "ipv6", "holepunch", "relay", ... */
+    val route: String = "",
     val canWake: Boolean = false,
     val wakeState: WakeState = WakeState.Idle,
     /** Whether this phone reconnects to it by itself; off after "Stop reconnecting". */
@@ -514,6 +516,7 @@ data class CoreState(
                     oldLink.usbNetwork == newLink.usbNetwork &&
                     oldLink.bluetooth == newLink.bluetooth &&
                     (oldLink.rttMs >= 1u) == (newLink.rttMs >= 1u) &&
+                    prev.route == event.route &&
                     kotlin.math.abs(oldLink.rttMs.toInt() - newLink.rttMs.toInt()) < 3 &&
                     prev.wakeState == WakeState.Idle
                 ) {
@@ -523,6 +526,7 @@ data class CoreState(
                     update(event.id) {
                         it.copy(
                             link = newLink,
+                            route = event.route,
                             wakeState = if (newLink is Link.Online) WakeState.Idle else it.wakeState,
                         )
                     }.let { updated ->
@@ -771,6 +775,7 @@ internal fun PairedDevice.toDevice() = Device(
     accent = info.accent,
     pairedAt = pairedAt,
     link = link,
+    route = linkRoute,
     canWake = canWake,
     reconnect = reconnect,
     removedByPeer = removedByPeer,

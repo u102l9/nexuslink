@@ -206,7 +206,7 @@ fn config(dir: &TempDir, name: &str, kind: DeviceKind) -> NodeConfig {
 async fn online(events: &mut tokio::sync::broadcast::Receiver<NodeEvent>, target: DeviceId) {
     loop {
         match events.recv().await {
-            Ok(NodeEvent::LinkChanged { device, link: LinkState::Online { .. } }) if device == target => {
+            Ok(NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. }) if device == target => {
                 return;
             }
             Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}

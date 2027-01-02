@@ -20,7 +20,7 @@ pub(crate) fn print_event(node: &Node, event: &NodeEvent) {
             .unwrap_or_else(|| id.short())
     };
     match event {
-        NodeEvent::LinkChanged { device, link } => say!("{}: {}", name(device), describe_link(link)),
+        NodeEvent::LinkChanged { device, link, .. } => say!("{}: {}", name(device), describe_link(link)),
         NodeEvent::Battery { device, battery } => say!(
             "{}: battery {}%{}",
             name(device),

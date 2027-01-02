@@ -164,7 +164,7 @@ internal fun LazyListScope.homeCardsList(
         }
 
         val foldedSummary: String? = when (entry.id) {
-            HomeCardIds.PC, HomeCardIds.PEER -> "${device.name} · ${linkText(device.link, device.linkRoute)}"
+            HomeCardIds.PC, HomeCardIds.PEER -> "${device.name} · ${linkText(device.link, device.route)}"
             else -> null
         }
 

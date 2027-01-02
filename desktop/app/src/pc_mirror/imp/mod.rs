@@ -852,8 +852,7 @@ pub fn on_event(event: &nexuslink_core::NodeEvent) {
     match event {
         nexuslink_core::NodeEvent::LinkChanged {
             device,
-            link: nexuslink_core::LinkState::Offline { .. },
-        }
+            link: nexuslink_core::LinkState::Offline { .. }, .. }
         | nexuslink_core::NodeEvent::DeviceRemoved(device) => {
             stop_for(device);
         }

@@ -247,7 +247,7 @@ internal fun PeerDeviceCardBody(
     val kindLabel = stringResource(
         if (device.kind == DeviceKind.TABLET) R.string.peer_kind_tablet else R.string.peer_kind_phone,
     )
-    val subLine = "$kindLabel · ${linkText(device.link, device.linkRoute)}"
+    val subLine = "$kindLabel · ${linkText(device.link, device.route)}"
 
     val ringLabel = stringResource(if (ringing) R.string.action_stop_ringing else R.string.action_ring_device)
     val filesLabel = stringResource(R.string.action_send_files)

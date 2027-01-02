@@ -782,7 +782,7 @@ class Core(context: Context, private val scope: CoroutineScope) : EventListener 
                 )
             }
             LinkChanges.catchUp(read = { runCatching { started.pairedDevices() }.getOrNull() }) { now ->
-                _state.update { now.fold(it) { state, device -> state.reduce(Event.LinkChanged(device.id, device.link)) } }
+                _state.update { now.fold(it) { state, device -> state.reduce(Event.LinkChanged(device.id, device.link, device.linkRoute)) } }
             }
             val pcIds = devices.filterNot { it.toDevice().isAndroid }.map { it.id }
             val proximitySettings = pcIds.associateWith { id ->

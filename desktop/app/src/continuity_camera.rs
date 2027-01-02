@@ -445,7 +445,7 @@ pub fn on_event(event: &NodeEvent) {
                 crate::bridge::app::show_message(msg);
             }
         }
-        NodeEvent::LinkChanged { device, link } if !matches!(link, LinkState::Online { .. }) => {
+        NodeEvent::LinkChanged { device, link, .. } if !matches!(link, LinkState::Online { .. }) => {
             let cleared = {
                 let mut guard = STATE.lock().unwrap_or_else(|e| e.into_inner());
                 if guard.active.as_ref().is_some_and(|a| a.device == *device && !a.queued_offline) {

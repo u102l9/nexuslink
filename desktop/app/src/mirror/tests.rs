@@ -65,8 +65,7 @@ fn a_phone_that_forgot_the_typing_hears_of_it_again() {
     let took = AtomicBool::new(true);
     let online = |device| NodeEvent::LinkChanged {
         device,
-        link: LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 4 },
-    };
+        link: LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 4 }, .. };
     // Its app restarted and connected again, with no "offline" between.
     assert!(must_say_again(phone, &took, &online(phone), |_| true));
     // Only another path or round trip, or another phone.

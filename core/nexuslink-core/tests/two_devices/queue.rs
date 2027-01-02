@@ -14,7 +14,7 @@ async fn queue_survives_node_restart_and_delivers_on_reconnect() {
     let phone_dir = phone.dir;
     phone.node.shutdown().await;
     wait_for(&mut pc, "phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -73,7 +73,7 @@ async fn a_queued_file_goes_as_it_is_now_and_a_deleted_one_fails_cleanly() {
     let phone_dir = phone.dir;
     phone.node.shutdown().await;
     wait_for(&mut pc, "phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -155,7 +155,7 @@ async fn a_queued_file_goes_as_it_is_now_and_a_deleted_one_fails_cleanly() {
     let phone_dir2 = phone.dir;
     phone.node.shutdown().await;
     wait_for(&mut pc, "phone offline 2", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -204,7 +204,7 @@ async fn queue_cancel_waiting_and_mid_transfer_cleans_up_and_unpair_drops_queue(
 
     phone.node.shutdown().await;
     wait_for(&mut pc, "phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -284,7 +284,7 @@ async fn clearing_removes_queued_clips_and_links_but_not_files() {
     let phone_id = phone.node.device_id();
     phone.node.shutdown().await;
     wait_for(&mut pc, "phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -333,7 +333,7 @@ async fn queue_offline_no_busy_loop_timeline_only_on_delivery_and_clear_history_
     let phone_dir = phone.dir;
     phone.node.shutdown().await;
     wait_for(&mut pc, "phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -487,7 +487,7 @@ async fn a_link_whose_session_ends_before_it_goes_out_queues_and_opens_once() {
     // The session ends before `open_link` writes the request.
     phone.node.set_reconnect(pc_id, false).unwrap();
     wait_for(&mut pc, "the phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -542,7 +542,7 @@ async fn a_link_whose_answer_is_lost_opens_once() {
     assert!(queue.is_empty(), "a link that already went out is not queued: {queue:?}");
     drop(hold);
     wait_for(&mut pc, "the phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -578,7 +578,7 @@ async fn a_queued_link_whose_answer_is_lost_opens_once() {
 
     phone.node.set_reconnect(pc_id, false).unwrap();
     wait_for(&mut pc, "the phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -598,7 +598,7 @@ async fn a_queued_link_whose_answer_is_lost_opens_once() {
     // Drop the session while the answer is held so the reply is lost.
     phone.node.set_reconnect(pc_id, false).unwrap();
     wait_for(&mut pc, "the phone offline after queued send", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -647,7 +647,7 @@ async fn a_queued_link_not_yet_written_when_the_session_ends_waits_and_opens_onc
 
     phone.node.set_reconnect(pc_id, false).unwrap();
     wait_for(&mut pc, "the phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -660,7 +660,7 @@ async fn a_queued_link_not_yet_written_when_the_session_ends_waits_and_opens_onc
     // The session ends with the request still in its outbox.
     phone.node.set_reconnect(pc_id, false).unwrap();
     wait_for(&mut pc, "the phone offline with the link unwritten", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -693,7 +693,7 @@ async fn links_past_the_limit_wait_their_turn_and_each_opens_once() {
 
     phone.node.set_reconnect(pc_id, false).unwrap();
     wait_for(&mut pc, "the phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;

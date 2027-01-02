@@ -101,10 +101,9 @@ fn a_phones_word_on_being_near_is_kept_until_it_goes() {
     // Going offline forgets it, as does the session ending.
     s.apply(&NodeEvent::LinkChanged {
         device: id,
-        link: LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 4 },
-    });
+        link: LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 4 },, route: String::new() });
     s.apply(&NodeEvent::Proximity { device: id, view: Some(away) });
-    s.apply(&NodeEvent::LinkChanged { device: id, link: LinkState::Offline { last_seen: None } });
+    s.apply(&NodeEvent::LinkChanged { device: id, link: LinkState::Offline { last_seen: None }, route: String::new() });
     assert_eq!(s.device(&id).unwrap().proximity, None);
 }
 
@@ -170,19 +169,18 @@ fn devices_follow_core_events() {
     let online = LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 4 };
     let id = DeviceId([1; 32]);
     assert_eq!(
-        s.apply(&NodeEvent::LinkChanged { device: id, link: online.clone() }),
+        s.apply(&NodeEvent::LinkChanged { device: id, link: online.clone(), route: String::new() }),
         Changes::DEVICES | Changes::DEVICE_METRICS
     );
     assert_eq!(
-        s.apply(&NodeEvent::LinkChanged { device: id, link: online }),
+        s.apply(&NodeEvent::LinkChanged { device: id, link: online, route: String::new() }),
         Changes::NONE,
         "no change, no refresh"
     );
     assert_eq!(
         s.apply(&NodeEvent::LinkChanged {
             device: id,
-            link: LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 9 }
-        }),
+            link: LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 9 }, route: String::new() }),
         Changes::DEVICE_METRICS,
         "RTT-only update emits DEVICE_METRICS without DEVICES"
     );
@@ -224,7 +222,7 @@ fn online_devices_sort_before_offline_devices() {
 
     let online = LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 3 };
     assert_eq!(
-        s.apply(&NodeEvent::LinkChanged { device: DeviceId([2; 32]), link: online }),
+        s.apply(&NodeEvent::LinkChanged { device: DeviceId([2; 32]), link: online, route: String::new() }),
         Changes::DEVICES | Changes::DEVICE_METRICS
     );
     assert_eq!(s.devices[0].id, DeviceId([2; 32]), "online device moves to index 0");
@@ -772,7 +770,7 @@ fn phone_toggles_follow_events_and_clear_on_offline_or_unpair() {
     let phone = DeviceId([1; 32]);
     s.apply(&NodeEvent::DeviceAdded(paired(1, 10)));
     let online = LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 4 };
-    s.apply(&NodeEvent::LinkChanged { device: phone, link: online });
+    s.apply(&NodeEvent::LinkChanged { device: phone, link: online, route: String::new() });
 
     let toggles = PhoneToggles {
         dnd: false,
@@ -796,7 +794,7 @@ fn phone_toggles_follow_events_and_clear_on_offline_or_unpair() {
     assert_eq!(s.apply(&NodeEvent::PhoneToggles { device: phone, toggles: toggles.clone() }), Changes::NONE);
 
     let offline = LinkState::Offline { last_seen: Some(100) };
-    let changes = s.apply(&NodeEvent::LinkChanged { device: phone, link: offline });
+    let changes = s.apply(&NodeEvent::LinkChanged { device: phone, link: offline, route: String::new() });
     assert!(changes.intersects(Changes::TOGGLES));
     assert!(!s.toggles.contains_key(&phone));
 
@@ -1182,20 +1180,20 @@ fn offline_and_removal_clear_only_that_peers_laser_via_laser_change() {
     s.apply(&NodeEvent::DeviceAdded(paired(2, 2)));
     // Mark both online first so Offline is a real link transition.
     let online = LinkState::Online { path: nexuslink_core::ConnectionPath::Lan, rtt_ms: 5 };
-    s.apply(&NodeEvent::LinkChanged { device: presenter, link: online.clone() });
-    s.apply(&NodeEvent::LinkChanged { device: bystander, link: online });
+    s.apply(&NodeEvent::LinkChanged { device: presenter, link: online.clone(), route: String::new() });
+    s.apply(&NodeEvent::LinkChanged { device: bystander, link: online, route: String::new() });
     s.laser = Some((presenter, 0.5, 0.25));
 
     // Another peer going offline must not clear the presenter's laser.
     let bystander_offline =
-        s.apply(&NodeEvent::LinkChanged { device: bystander, link: LinkState::Offline { last_seen: None } });
+        s.apply(&NodeEvent::LinkChanged { device: bystander, link: LinkState::Offline { last_seen: None }, route: String::new() });
     assert_eq!(s.laser, Some((presenter, 0.5, 0.25)));
     assert!(!bystander_offline.intersects(Changes::LASER));
     assert!(!bystander_offline.intersects(Changes::REMOTE));
 
     // The presenter going offline clears the laser via Changes::LASER alone (not REMOTE).
     let presenter_offline =
-        s.apply(&NodeEvent::LinkChanged { device: presenter, link: LinkState::Offline { last_seen: None } });
+        s.apply(&NodeEvent::LinkChanged { device: presenter, link: LinkState::Offline { last_seen: None }, route: String::new() });
     assert_eq!(s.laser, None);
     assert!(presenter_offline.intersects(Changes::LASER));
     assert!(!presenter_offline.intersects(Changes::REMOTE));

@@ -69,7 +69,7 @@ class LinkChangesTest {
         var state = CoreState().withDevices(listOf(pc(offline)))
         var look = 0
         LinkChanges.catchUp(read = { listOf(pc(looks[minOf(look++, looks.lastIndex)])) }) { now ->
-            state = now.fold(state) { s, d -> s.reduce(Event.LinkChanged(d.id, d.link)) }
+            state = now.fold(state) { s, d -> s.reduce(Event.LinkChanged(d.id, d.link, "")) }
         }
         return state.device("pc")?.link to look
     }
@@ -78,7 +78,7 @@ class LinkChangesTest {
     @Test
     fun aPcThatConnectedWhileTheAppReadItsDevicesShowsConnected() {
         // The way it was: nobody hears of it.
-        assertNull(CoreState().reduce(Event.LinkChanged("pc", lan)).device("pc"))
+        assertNull(CoreState().reduce(Event.LinkChanged("pc", lan, "")).device("pc"))
         assertEquals(lan to 2, caughtUp(lan))
     }
 

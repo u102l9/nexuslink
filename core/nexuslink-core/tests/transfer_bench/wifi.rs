@@ -126,7 +126,7 @@ impl Sides {
             .unwrap();
         let id = two.phone.device_id();
         self.pc.block_on(wait(&mut events, Duration::from_secs(20), |e| match e {
-            NodeEvent::LinkChanged { device, link: LinkState::Online { .. } } if *device == id => Some(()),
+            NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. } if *device == id => Some(()),
             _ => None,
         }));
     }

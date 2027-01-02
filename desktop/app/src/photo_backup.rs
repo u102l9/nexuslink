@@ -582,7 +582,7 @@ fn rewrite_done(dir: &Path, device: DeviceId, done: &HashMap<String, Done>) -> s
 
 pub fn on_event(event: &NodeEvent) {
     match event {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. } } => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. }, .. } => {
             let resumes = {
                 let s = state();
                 s.devices.get(device).is_some_and(|b| b.enabled)

@@ -1581,7 +1581,7 @@ pub(super) async fn wait_for_within<T>(
 
 pub(super) async fn wait_online(dev: &mut TestDevice, peer: nexuslink_core::DeviceId) {
     wait_for(dev, "peer online", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { .. } } if *device == peer => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. } if *device == peer => Some(()),
         _ => None,
     })
     .await

@@ -140,7 +140,7 @@ pub fn on_event(event: &NodeEvent) {
             // The call log's names come from the phone's contacts too.
             load_call_log(None);
         }
-        NodeEvent::LinkChanged { device, link: LinkState::Online { .. } } if Some(*device) == page_device => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. } if Some(*device) == page_device => {
             // The phone doesn't say which calls came while it was away; on another path for
             // the same connection nothing was missed.
             if core_host::link_is_news(device)
@@ -153,7 +153,7 @@ pub fn on_event(event: &NodeEvent) {
             }
         }
         // A phone that's gone can't be answered (or hung up) from here.
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } => {
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } => {
             stop_ringing(*device);
             // A picked voice chat can't go on without the phone either.
             crate::call_audio::gone(*device);

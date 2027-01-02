@@ -373,7 +373,7 @@ async fn usb_auto_pair_requires_consent_on_both_sides_and_connects_over_usb() {
     .await;
 
     wait_for(&mut pc, "pc online over usb", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. }, .. }
             if *device == phone_id =>
         {
             Some(())
@@ -382,7 +382,7 @@ async fn usb_auto_pair_requires_consent_on_both_sides_and_connects_over_usb() {
     })
     .await;
     wait_for(&mut phone, "phone online over usb", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. }, .. }
             if *device == pc_id =>
         {
             Some(())
@@ -397,9 +397,9 @@ async fn usb_auto_pair_requires_consent_on_both_sides_and_connects_over_usb() {
     let mut drops = 0;
     while tokio::time::Instant::now() < settle {
         tokio::select! {
-            ev = pc.events.recv() => if let Ok(NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } }) = ev
+            ev = pc.events.recv() => if let Ok(NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. }) = ev
                 && device == phone_id { drops += 1 },
-            ev = phone.events.recv() => if let Ok(NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } }) = ev
+            ev = phone.events.recv() => if let Ok(NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. }) = ev
                 && device == pc_id { drops += 1 },
             () = tokio::time::sleep_until(settle) => {}
         }
@@ -455,7 +455,7 @@ async fn usb_transport_carries_features_when_wifi_unavailable() {
     phone.node.pairing_confirm(true).unwrap();
 
     wait_for(&mut pc, "pc online over usb", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. }, .. }
             if *device == phone_id =>
         {
             Some(())
@@ -464,7 +464,7 @@ async fn usb_transport_carries_features_when_wifi_unavailable() {
     })
     .await;
     wait_for(&mut phone, "phone online over usb", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. }, .. }
             if *device == pc_id =>
         {
             Some(())
@@ -576,7 +576,7 @@ async fn usb_upgrade_reconnect_and_realtime_pcm_do_not_starve_control_rpcs() {
     pc.node.connect_usb_tunnel(tunnel_addr, None).await.expect("connect USB tunnel");
 
     wait_for(&mut pc, "pc upgrades to usb", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. }, .. }
             if *device == phone_id =>
         {
             Some(())
@@ -585,7 +585,7 @@ async fn usb_upgrade_reconnect_and_realtime_pcm_do_not_starve_control_rpcs() {
     })
     .await;
     wait_for(&mut phone, "phone upgrades to usb", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. }, .. }
             if *device == pc_id =>
         {
             Some(())
@@ -624,7 +624,7 @@ async fn usb_upgrade_reconnect_and_realtime_pcm_do_not_starve_control_rpcs() {
     // Shut down the phone (which closes the USB TCP tunnel) and restart it over LAN.
     phone.node.shutdown().await;
     wait_for(&mut pc, "phone offline before restart", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;

@@ -314,7 +314,7 @@ async fn an_app_that_starts_empty_keeps_what_isnt_history() {
     // The phone goes, and what's sent to it from now on waits.
     phone.node.shutdown().await;
     wait_for(&mut pc, "phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;

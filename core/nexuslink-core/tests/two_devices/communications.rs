@@ -591,7 +591,7 @@ async fn a_call_whose_end_was_lost_ends_on_the_pc() {
     next_call(&mut pc, phone_id, "active").await;
     phone.node.shutdown().await;
     wait_for(&mut pc, "peer offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;

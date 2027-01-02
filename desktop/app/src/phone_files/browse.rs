@@ -272,7 +272,7 @@ pub fn set_show_hidden(show: bool) {
 pub fn on_event(event: &NodeEvent) {
     let device = state(|s| s.device);
     match event {
-        NodeEvent::LinkChanged { device: d, link } => match link {
+        NodeEvent::LinkChanged { device: d, link, route: String::new() } => match link {
             LinkState::Online { .. } if Some(*d) == device => {
                 let (back, shown) = state(|s| (!std::mem::replace(&mut s.connected, true), s.shown));
                 if back {

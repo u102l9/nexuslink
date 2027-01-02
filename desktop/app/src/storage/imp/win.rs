@@ -423,7 +423,7 @@ pub fn on_event(event: &NodeEvent) {
                 platform::with_com(|| remove_device_root(device, None));
             });
         }
-        NodeEvent::LinkChanged { device, link } => {
+        NodeEvent::LinkChanged { device, link, .. } => {
             if online_changed(*device, matches!(link, LinkState::Online { .. })) {
                 sync();
             }

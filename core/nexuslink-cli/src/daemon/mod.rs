@@ -524,7 +524,7 @@ async fn log_events(node: Node) {
             Err(RecvError::Closed) => return,
         };
         match event {
-            NodeEvent::LinkChanged { device, link } => {
+            NodeEvent::LinkChanged { device, link, .. } => {
                 let now = matches!(link, LinkState::Online { .. });
                 if online.insert(device, now).unwrap_or(false) != now {
                     let name = name_of(&node, device);

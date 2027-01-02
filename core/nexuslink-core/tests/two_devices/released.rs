@@ -143,7 +143,7 @@ impl Old {
 
 async fn wait_offline(dev: &mut TestDevice, peer: DeviceId) {
     wait_for(dev, "peer offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == peer => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == peer => Some(()),
         _ => None,
     })
     .await

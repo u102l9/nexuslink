@@ -54,14 +54,14 @@ class CoreStateTest {
             app.nexuslink.core.DeckState(playing = false, volume = 50u, muted = false, micMuted = null, outputDevices = outputs.toList(), togglesOn = emptyList(), wifi = null, bluetooth = null, locked = null)
         val online = CoreState()
             .reduce(Event.DeviceAdded(pc("a", "Desk", 10)))
-            .reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 5u)))
+            .reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 5u), ""))
         fun withDeck(state: CoreState, deck: app.nexuslink.core.DeckState) =
             state.copy(devices = state.devices.map { it.copy(deckState = deck) })
 
         assertTrue("relay on, nothing playing", withDeck(online, deck(headphones, speaker)).pcSpeakerRelayOn)
         assertFalse("relay off", withDeck(online, deck(headphones)).pcSpeakerRelayOn)
         assertFalse("no deck state yet", online.pcSpeakerRelayOn)
-        val offline = online.reduce(Event.LinkChanged("a", Link.Offline(null)))
+        val offline = online.reduce(Event.LinkChanged("a", Link.Offline(null), ""))
         assertFalse("a PC that is offline doesn't keep the phone busy", withDeck(offline, deck(speaker)).pcSpeakerRelayOn)
     }
 
@@ -82,7 +82,7 @@ class CoreStateTest {
     fun withDevicesOfflineClearsOnlineStatusAndWakeState() {
         var state = CoreState()
             .reduce(Event.DeviceAdded(pc("a", "Desk", 10)))
-            .reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 5u)))
+            .reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 5u), ""))
             .withWakeState("a", WakeState.Waking)
         assertTrue(state.device("a")!!.online)
         assertEquals(WakeState.Waking, state.device("a")!!.wakeState)
@@ -243,11 +243,11 @@ class CoreStateTest {
         assertEquals(listOf("Desk", "Laptop"), state.devices.map { it.name })
 
         // Bringing the newer-paired Laptop online moves it ahead of the offline Desk.
-        state = state.reduce(Event.LinkChanged("b", Link.Online(relayed = false, usb = false, rttMs = 4u)))
+        state = state.reduce(Event.LinkChanged("b", Link.Online(relayed = false, usb = false, rttMs = 4u), ""))
         assertEquals(listOf("Laptop", "Desk"), state.devices.map { it.name })
 
         // Bringing Desk online restores pairing-order tie-breaking among online PCs.
-        state = state.reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 6u)))
+        state = state.reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 6u), ""))
         assertEquals(listOf("Desk", "Laptop"), state.devices.map { it.name })
     }
 

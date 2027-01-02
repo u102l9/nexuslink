@@ -345,13 +345,13 @@ pub(crate) fn on_home_event(event: &nexuslink_core::NodeEvent) {
     let watched = home_store(|s| s.watched);
     let shelf_active = super::clipboard_overlays::is_shelf_open();
     match event {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { .. } } if watched == Some(*device) => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. } if watched == Some(*device) => {
             // A new connection reads it all again; another path on the same
             // one only fills in what hasn't loaded yet.
             let news = core_host::link_is_news(device);
             refresh_photo(*device, news);
         }
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } => {
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } => {
             home_store(|s| {
                 if let Some(d) = s.devices.get_mut(device) {
                     d.photo_busy = false;

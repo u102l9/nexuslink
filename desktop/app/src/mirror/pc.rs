@@ -1164,7 +1164,7 @@ pub(super) fn on_event(event: &NodeEvent) -> bool {
             true
         }
         // Still waiting for an answer: no stream says that it's gone.
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. }
             if shows(&Window::screen(*device)) =>
         {
             // Or for what was picked last: that doesn't come any more either.

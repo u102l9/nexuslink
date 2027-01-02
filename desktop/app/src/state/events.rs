@@ -94,15 +94,19 @@ impl AppState {
             NodeEvent::RemovedByPeer { device, removed } => {
                 self.update_device(device, |d| d.removed_by_peer = *removed)
             }
-            NodeEvent::LinkChanged { device, link } => {
+            NodeEvent::LinkChanged { device, link, route } => {
+                let route_changed = self.device(device).is_some_and(|d| d.route != *route);
                 let tier_or_path_changed = self.device(device).is_some_and(|d| {
                     !matches!(
                         (&d.link, link),
                         (LinkState::Online { path: p1, .. }, LinkState::Online { path: p2, .. }) if p1 == p2
                     )
                 });
-                let mut changes = if tier_or_path_changed {
-                    let c = self.update_device(device, |d| d.link = link.clone());
+                let mut changes = if tier_or_path_changed || route_changed {
+                    let c = self.update_device(device, |d| {
+                        d.link = link.clone();
+                        d.route = route.clone();
+                    });
                     if !c.is_empty() {
                         self.sort_devices();
                         c | Changes::DEVICE_METRICS
@@ -110,7 +114,10 @@ impl AppState {
                         c
                     }
                 } else {
-                    self.update_device_metrics(device, |d| d.link = link.clone())
+                    self.update_device_metrics(device, |d| {
+                        d.link = link.clone();
+                        d.route = route.clone();
+                    })
                 };
                 // A device that comes back sends what plays and its toggles then.
                 if matches!(link, LinkState::Offline { .. }) {

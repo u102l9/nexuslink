@@ -15,7 +15,7 @@ async fn reconnects_after_a_restart() {
     // The phone restarts (app update, reboot...).
     phone.node.shutdown().await;
     wait_for(&mut pc, "peer offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -55,7 +55,7 @@ async fn a_device_that_removed_this_one_is_not_dialed_any_more() {
     let (pc_id, phone_id) = (pc.node.device_id(), phone.node.device_id());
     pc.node.shutdown().await;
     wait_for(&mut phone, "PC offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == pc_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == pc_id => Some(()),
         _ => None,
     })
     .await;
@@ -134,7 +134,7 @@ async fn stop_reconnecting_keeps_a_device_disconnected_until_turned_back_on() {
     })
     .await;
     wait_for(&mut pc, "peer offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -144,7 +144,7 @@ async fn stop_reconnecting_keeps_a_device_disconnected_until_turned_back_on() {
     // for a moment on each try (and nothing waiting for "online" is fooled).
     let never_online = |dev: &mut TestDevice, peer: nexuslink_core::DeviceId| {
         while let Ok(event) = dev.events.try_recv() {
-            if let NodeEvent::LinkChanged { device, link: LinkState::Online { .. } } = event {
+            if let NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. } = event {
                 assert_ne!(device, peer, "{} showed the refusing device online", dev.name);
             }
         }
@@ -218,7 +218,7 @@ async fn a_request_whose_session_is_replaced_before_it_goes_out_runs_once_on_the
     // The phone drops the session and connects again.
     phone.node.set_reconnect(pc_id, false).unwrap();
     wait_for(&mut pc, "the phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -256,7 +256,7 @@ async fn a_request_the_peer_ran_fails_and_is_not_sent_again_when_its_answer_is_l
     assert!(matches!(result, Err(Error::Offline)), "no false success: {result:?}");
     drop(hold);
     wait_for(&mut pc, "the phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -290,7 +290,7 @@ async fn a_device_shutting_down_takes_no_new_session() {
     // session end, and not before its backoff.
     while phone.events.try_recv().is_ok() {}
     wait_for(&mut pc, "the phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -312,7 +312,7 @@ async fn a_device_shutting_down_takes_no_new_session() {
         };
         match seen {
             Ok(
-                NodeEvent::LinkChanged { device, link: LinkState::Online { .. } }
+                NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. }
                 | NodeEvent::PeerPowerChanged { device, .. },
             ) if device == on => panic!("a new session after the phone began shutting down"),
             Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
@@ -379,10 +379,10 @@ async fn a_dial_that_connects_after_the_peer_did_sends_no_hello() {
             // A session that ends as the current one says so before another
             // comes up, and one replaced doesn't: a session that ended and a
             // late dial that greeted only then aren't taken for a replacement.
-            NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == high_id => {
+            NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == high_id => {
                 Some(None)
             }
-            NodeEvent::LinkChanged { device, link: LinkState::Online { .. } } if *device == high_id => {
+            NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. } if *device == high_id => {
                 let now = node.session_epoch(&high_id);
                 (now != Some(epoch)).then_some(now)
             }
@@ -469,7 +469,7 @@ async fn a_late_cable_dial_from_the_lower_id_replaces_a_session_from_before_the_
     // The cable comes up under that session.
     usb_tunnel_from_adb(&pc, &phone).await;
     wait_for(&mut pc, "the session reads as on the cable", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. }, .. }
             if *device == phone_id =>
         {
             Some(())
@@ -719,7 +719,7 @@ async fn reconnect_times() {
 
             back.node.set_reconnect(stay_id, false).unwrap();
             wait_for(&mut stay, "the other device offline", |e| match e {
-                NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == back_id => {
+                NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == back_id => {
                     Some(())
                 }
                 _ => None,
@@ -903,7 +903,7 @@ async fn a_phone_stopped_and_started_again_in_the_same_process_reconnects() {
         let pc_dial = pc.node.hold_at("dial.connected");
         phone.node.shutdown().await;
         wait_for(&mut pc, "the phone goes offline", |e| match e {
-            NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => {
+            NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => {
                 Some(())
             }
             _ => None,

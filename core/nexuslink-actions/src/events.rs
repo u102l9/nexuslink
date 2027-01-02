@@ -182,7 +182,7 @@ type Converted = (&'static str, Scope, Option<DeviceId>, Value);
 
 fn convert(inner: &mut Inner, event: &NodeEvent) -> Option<Converted> {
     Some(match event {
-        NodeEvent::LinkChanged { device, link } => {
+        NodeEvent::LinkChanged { device, link, .. } => {
             let online = matches!(link, LinkState::Online { .. });
             if matches!(link, LinkState::Connecting) || inner.online.insert(*device, online) == Some(online) {
                 return None;

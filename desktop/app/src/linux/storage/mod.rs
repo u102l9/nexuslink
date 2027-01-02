@@ -325,7 +325,7 @@ pub fn on_event(event: &NodeEvent) {
                 forget_versions(device);
             });
         }
-        NodeEvent::LinkChanged { device, link } => {
+        NodeEvent::LinkChanged { device, link, .. } => {
             if online_changed(*device, matches!(link, LinkState::Online { .. })) {
                 sync();
             }

@@ -53,7 +53,7 @@ class CoreStateEventsTest {
     private fun twoDevices(): CoreState = CoreState()
         .reduce(Event.DeviceAdded(paired(PC, "Desk", DeviceKind.DESKTOP, 10)))
         .reduce(Event.DeviceAdded(paired(PHONE, "Pixel", DeviceKind.PHONE, 20)))
-        .reduce(Event.LinkChanged(PC, online()))
+        .reduce(Event.LinkChanged(PC, online(), ""))
 
     private val note = Notification("k", "com.chat", "Chat", "Sam", "Hi", null, 0L, emptyList(), false, null, null)
 
@@ -165,7 +165,7 @@ class CoreStateEventsTest {
     private val shown: List<Event> = listOf(
         Event.DeviceAdded(paired("c", "Laptop", DeviceKind.LAPTOP, 30)),
         Event.DeviceRemoved(PC),
-        Event.LinkChanged(PC, Link.Offline(null)),
+        Event.LinkChanged(PC, Link.Offline(null), ""),
         Event.PeerInfoChanged(PC, DeviceInfo("Office", DeviceKind.DESKTOP, "windows", "1", null, null)),
         Event.PeerPowerChanged(PHONE, PowerLevel.ASSIST),
         Event.Battery(PHONE, Battery(50u, false, null, null)),
@@ -234,7 +234,7 @@ class CoreStateEventsTest {
         state = state.reduce(Event.DeviceAdded(paired(PHONE, "Pixel 9", DeviceKind.PHONE, 20, online())))
         assertEquals(listOf(PC, PHONE), state.devices.map { it.id })
         assertEquals("Pixel 9", state.device(PHONE)!!.name)
-        state = state.reduce(Event.LinkChanged(PC, Link.Offline(null)))
+        state = state.reduce(Event.LinkChanged(PC, Link.Offline(null), ""))
         assertEquals(listOf(PHONE, PC), state.devices.map { it.id })
     }
 
@@ -284,22 +284,22 @@ class CoreStateEventsTest {
     @Test
     fun linkChangesSkipJitterAndClearWhatAnOfflinePcHad() {
         val state = twoDevices()
-        assertSame("an unknown device", state, state.reduce(Event.LinkChanged("zz", online())))
-        assertSame("a round trip within 3 ms", state, state.reduce(Event.LinkChanged(PC, online(rttMs = 7u))))
+        assertSame("an unknown device", state, state.reduce(Event.LinkChanged("zz", online(), "")))
+        assertSame("a round trip within 3 ms", state, state.reduce(Event.LinkChanged(PC, online(rttMs = 7u), "")))
 
-        val slower = state.reduce(Event.LinkChanged(PC, online(rttMs = 40u)))
+        val slower = state.reduce(Event.LinkChanged(PC, online(rttMs = 40u), ""))
         assertEquals(online(rttMs = 40u), slower.device(PC)!!.link)
-        val relayed = state.reduce(Event.LinkChanged(PC, online(relayed = true)))
+        val relayed = state.reduce(Event.LinkChanged(PC, online(relayed = true), ""))
         assertEquals(online(relayed = true), relayed.device(PC)!!.link)
 
         val gone = state.copy(keyboardFromPc = setOf(PC), micRequestFrom = PC)
-            .reduce(Event.LinkChanged(PC, Link.Offline(100L)))
+            .reduce(Event.LinkChanged(PC, Link.Offline(100L), ""))
         assertFalse(gone.device(PC)!!.online)
         assertTrue(gone.keyboardFromPc.isEmpty())
         assertNull(gone.micRequestFrom)
 
         // Coming online ends a wake.
-        val back = gone.withWakeState(PC, WakeState.Waking).reduce(Event.LinkChanged(PC, online()))
+        val back = gone.withWakeState(PC, WakeState.Waking).reduce(Event.LinkChanged(PC, online(), ""))
         assertEquals(WakeState.Idle, back.device(PC)!!.wakeState)
     }
 
@@ -331,7 +331,7 @@ class CoreStateEventsTest {
 
     @Test
     fun wakeReconnectAndDeckAreKeptPerPc() {
-        var state = twoDevices().reduce(Event.LinkChanged(PC, Link.Offline(null)))
+        var state = twoDevices().reduce(Event.LinkChanged(PC, Link.Offline(null), ""))
         state = state.reduce(Event.WakeInfoChanged(PC, true)).withWakeState(PC, WakeState.Waking)
         assertTrue(state.device(PC)!!.canWake)
         assertEquals(WakeState.Waking, state.device(PC)!!.wakeState)

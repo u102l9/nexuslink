@@ -371,7 +371,7 @@ async fn qr_pairing_recovers_after_an_offline_unpair() {
     // The phone is offline when the PC forgets it, so it cannot receive pair.revoke.
     phone.node.shutdown().await;
     wait_for(&mut pc, "phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -606,7 +606,7 @@ async fn a_reinstalled_phone_replaces_its_old_pairing() {
     let old_id = old.node.device_id();
     old.node.shutdown().await;
     wait_for(&mut pc, "old phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == old_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == old_id => Some(()),
         _ => None,
     })
     .await;
@@ -649,7 +649,7 @@ async fn pc_account(dir: tempfile::TempDir, account: Option<&str>) -> TestDevice
 
 async fn wait_offline(dev: &mut TestDevice, peer: nexuslink_core::DeviceId) {
     wait_for(dev, "the peer offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == peer => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == peer => Some(()),
         _ => None,
     })
     .await;
@@ -772,7 +772,7 @@ async fn a_reinstalled_phone_replaces_its_old_pairing_after_nearby_pairing() {
 
     old.node.shutdown().await;
     wait_for(&mut pc, "old phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == old_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == old_id => Some(()),
         _ => None,
     })
     .await;

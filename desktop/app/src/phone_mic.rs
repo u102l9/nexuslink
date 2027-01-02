@@ -319,7 +319,7 @@ fn after(phase: Phase, event: &NodeEvent) -> Phase {
         NodeEvent::Mic { device, on: true } if !another_phone_is_on(phase, device) => Phase::Live(*device),
         // Stopped on the phone, or declined there before any sound came.
         NodeEvent::Mic { device, on: false } if ours(device) => Phase::Off,
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. }
         | NodeEvent::DeviceRemoved(device)
             if ours(device) =>
         {

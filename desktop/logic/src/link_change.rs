@@ -124,7 +124,7 @@ impl LinkTracker {
                 matches!(d.link, LinkState::Online { .. })
                     || self.seen.get(&d.id).is_some_and(|(l, _)| matches!(l, LinkState::Online { .. }))
             })
-            .map(|d| NodeEvent::LinkChanged { device: d.id, link: d.link.clone() })
+            .map(|d| NodeEvent::LinkChanged { device: d.id, link: d.link.clone(), route: d.route.clone() })
             .collect()
     }
 }
@@ -320,7 +320,7 @@ mod tests {
             .missed(&devices)
             .iter()
             .map(|e| match e {
-                NodeEvent::LinkChanged { device, link } => {
+                NodeEvent::LinkChanged { device, link, .. } => {
                     links.observe(*device, link, sessions.get(device).copied(), true)
                 }
                 other => panic!("only links: {other:?}"),

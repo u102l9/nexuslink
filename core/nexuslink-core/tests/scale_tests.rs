@@ -62,7 +62,7 @@ async fn start_paired_nodes() -> (TempDir, TempDir, Node, Node) {
                                 target: DeviceId| {
         loop {
             match events.recv().await {
-                Ok(NodeEvent::LinkChanged { device, link: LinkState::Online { .. } }) if device == target => {
+                Ok(NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. }) if device == target => {
                     break;
                 }
                 Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,

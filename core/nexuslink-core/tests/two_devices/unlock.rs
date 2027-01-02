@@ -201,7 +201,7 @@ async fn linux_unlock_round_trip_binds_the_paired_devices_and_account() {
     assert!(matches!(pending, Ok(Err(Error::Denied | Error::Offline))));
 
     wait_for(&mut pc, "offline phone", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -592,7 +592,7 @@ async fn part(pc: &mut TestDevice, phone: &mut TestDevice) {
     phone.node.set_reconnect(pc_id, false).unwrap();
     for (dev, peer) in [(&mut *phone, pc_id), (&mut *pc, phone_id)] {
         wait_for(dev, "peer offline", |e| match e {
-            NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == peer => Some(()),
+            NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == peer => Some(()),
             _ => None,
         })
         .await;

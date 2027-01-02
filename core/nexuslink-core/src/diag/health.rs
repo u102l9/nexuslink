@@ -174,7 +174,7 @@ pub fn count(feature: Feature, code: Code) {
 /// Counts what `event` says worked or failed.
 pub fn observe(event: &NodeEvent) {
     match event {
-        NodeEvent::LinkChanged { device, link } => {
+        NodeEvent::LinkChanged { device, link, .. } => {
             let online = matches!(link, LinkState::Online { .. });
             let was = {
                 let mut seen = STATE.lock().unwrap_or_else(|e| e.into_inner());

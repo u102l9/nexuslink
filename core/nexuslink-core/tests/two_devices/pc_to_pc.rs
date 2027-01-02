@@ -279,7 +279,7 @@ async fn leaves(laptop: TestDevice, studio: &mut TestDevice) -> TempDir {
     let laptop_id = laptop.node.device_id();
     laptop.node.shutdown().await;
     wait_for(studio, "Laptop is gone", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == laptop_id => {
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == laptop_id => {
             Some(())
         }
         _ => None,

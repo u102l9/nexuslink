@@ -585,8 +585,8 @@ impl Event {
         Some(match event {
             NodeEvent::DeviceAdded(device) => Event::DeviceAdded { device: device.into() },
             NodeEvent::DeviceRemoved(id) => Event::DeviceRemoved { id: id.to_string() },
-            NodeEvent::LinkChanged { device, link } => {
-                Event::LinkChanged { id: device.to_string(), link: link.into() }
+            NodeEvent::LinkChanged { device, link, route } => {
+                Event::LinkChanged { id: device.to_string(), link: link.into(), route }
             }
             NodeEvent::PeerInfoChanged { device, info } => {
                 Event::PeerInfoChanged { id: device.to_string(), info: info.into() }

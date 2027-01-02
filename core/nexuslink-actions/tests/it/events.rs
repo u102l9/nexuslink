@@ -12,11 +12,11 @@ fn device(n: u8) -> DeviceId {
 }
 
 fn online(d: DeviceId) -> NodeEvent {
-    NodeEvent::LinkChanged { device: d, link: LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 3 } }
+    NodeEvent::LinkChanged { device: d, link: LinkState::Online { path: ConnectionPath::Lan, rtt_ms: 3 }, route: String::new() }
 }
 
 fn offline(d: DeviceId) -> NodeEvent {
-    NodeEvent::LinkChanged { device: d, link: LinkState::Offline { last_seen: None } }
+    NodeEvent::LinkChanged { device: d, link: LinkState::Offline { last_seen: None }, route: String::new() }
 }
 
 #[tokio::test]
@@ -25,7 +25,7 @@ async fn only_changes_are_kept_and_noise_is_dropped() {
     let d = device(1);
     log.push(&online(d));
     log.push(&online(d));
-    log.push(&NodeEvent::LinkChanged { device: d, link: LinkState::Connecting });
+    log.push(&NodeEvent::LinkChanged { device: d, link: LinkState::Connecting, route: String::new() });
     log.push(&NodeEvent::ClipboardHistoryChanged);
     log.push(&offline(d));
     log.push(&NodeEvent::SmsChanged { device: d, thread: Some("7".into()) });

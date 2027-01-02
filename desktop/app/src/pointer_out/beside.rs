@@ -283,7 +283,7 @@ pub fn session_locked() {
 pub fn on_event(event: &nexuslink_core::NodeEvent) {
     use nexuslink_core::{LinkState, NodeEvent};
     let (device, online) = match event {
-        NodeEvent::LinkChanged { device, link } => (device, matches!(link, LinkState::Online { .. })),
+        NodeEvent::LinkChanged { device, link, .. } => (device, matches!(link, LinkState::Online { .. })),
         NodeEvent::DeviceRemoved(device) => (device, false),
         _ => return,
     };

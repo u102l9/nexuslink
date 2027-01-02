@@ -1087,7 +1087,7 @@ pub fn on_event(event: &NodeEvent) {
             }
         }
         // A phone that went away takes its app list with it.
-        NodeEvent::LinkChanged { device, link: nexuslink_core::LinkState::Offline { .. } } => {
+        NodeEvent::LinkChanged { device, link: nexuslink_core::LinkState::Offline { .. }, .. } => {
             let cleared_kb = state(|s| {
                 s.apps.remove(device);
                 s.all_apps.remove(device);

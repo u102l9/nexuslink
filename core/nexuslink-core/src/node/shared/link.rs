@@ -327,7 +327,11 @@ impl Shared {
                 self.relay_scope.notify_one();
                 self.proximity_link_changed(peer);
             }
-            self.emit(NodeEvent::LinkChanged { device: peer, link });
+            self.emit(NodeEvent::LinkChanged {
+                device: peer,
+                link,
+                route: self.link_route(&peer),
+            });
         }
     }
 

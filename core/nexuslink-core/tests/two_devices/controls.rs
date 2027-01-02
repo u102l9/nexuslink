@@ -74,7 +74,7 @@ async fn capabilities_follow_power_and_toggles() {
     // What the phone offered is remembered while it's offline.
     phone.node.shutdown().await;
     wait_for(&mut pc, "peer offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;

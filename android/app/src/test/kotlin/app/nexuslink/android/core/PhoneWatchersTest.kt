@@ -51,7 +51,7 @@ class PhoneWatchersTest {
     @Test
     fun widgetsRedrawForWhatTheyShow() {
         val before = widgetInputs(paired)
-        val online = paired.reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 5u)))
+        val online = paired.reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 5u), ""))
         assertNotEquals("a PC coming online", before, widgetInputs(online))
         val charged = paired.reduce(Event.Battery("a", Battery(42u, true, "ac", 28u)))
         assertNotEquals("a PC's battery", before, widgetInputs(charged))
@@ -66,8 +66,8 @@ class PhoneWatchersTest {
         val storage = paired.copy(devices = paired.devices.map { it.copy(storageEnabled = true) })
         assertEquals("a setting the widgets don't show", before, widgetInputs(storage))
         val rtt = paired
-            .reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 5u)))
-        val rttLater = rtt.reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 40u)))
+            .reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 5u), ""))
+        val rttLater = rtt.reduce(Event.LinkChanged("a", Link.Online(relayed = false, usb = false, rttMs = 40u), ""))
         assertEquals("a new round-trip time on the same link", widgetInputs(rtt), widgetInputs(rttLater))
     }
 }

@@ -1238,7 +1238,7 @@ fn hand_out(followers: &[Follower], event: &nexuslink_core::NodeEvent) {
 /// fell behind. A part that fails doesn't stop the rest ([`hand_out`]).
 fn dispatch(host: &CoreHost, links: &mut LinkTracker, event: &nexuslink_core::NodeEvent, replayed: bool) {
     let change = match event {
-        nexuslink_core::NodeEvent::LinkChanged { device, link } => {
+        nexuslink_core::NodeEvent::LinkChanged { device, link, .. } => {
             let session = host.node.get().and_then(|n| n.session_epoch(device));
             let session_before = links.session(device);
             let change = links.observe(*device, link, session, replayed);

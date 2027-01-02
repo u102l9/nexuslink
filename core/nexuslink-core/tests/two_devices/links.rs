@@ -166,7 +166,7 @@ async fn a_quiet_session_sends_no_pings_after_the_first() {
     // And neither side saw the other go offline meanwhile.
     for (dev, peer) in [(&mut pc, phone_id), (&mut phone, pc_id)] {
         while let Ok(event) = dev.events.try_recv() {
-            let went = matches!(event, NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if device == peer);
+            let went = matches!(event, NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if device == peer);
             assert!(!went, "{} saw its peer go offline", dev.name);
         }
     }
@@ -221,7 +221,7 @@ async fn usb_only_closes_a_lan_session_refuses_new_ones_and_lets_the_pc_back_whe
     };
     let never_online = |dev: &mut TestDevice, peer: nexuslink_core::DeviceId| {
         while let Ok(event) = dev.events.try_recv() {
-            if let NodeEvent::LinkChanged { device, link: LinkState::Online { .. } } = event {
+            if let NodeEvent::LinkChanged { device, link: LinkState::Online { .. }, .. } = event {
                 assert_ne!(device, peer, "{} showed the USB only phone online over the LAN", dev.name);
             }
         }
@@ -232,7 +232,7 @@ async fn usb_only_closes_a_lan_session_refuses_new_ones_and_lets_the_pc_back_whe
     assert!(phone.node.usb_only());
     for (dev, peer) in [(&mut phone, pc_id), (&mut pc, phone_id)] {
         wait_for(dev, "the LAN session closing", |e| match e {
-            NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == peer => Some(()),
+            NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == peer => Some(()),
             _ => None,
         })
         .await;
@@ -323,7 +323,7 @@ async fn a_bluetooth_link_carries_light_messages_only() {
     let connected = with_timeout("connect over Bluetooth", pc.node.connect_bluetooth(link)).await;
     assert_eq!(connected.unwrap(), phone_id);
     let path = wait_for(&mut pc, "the phone online", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. } } if *device == phone_id => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. }, .. } if *device == phone_id => {
             Some(*path)
         }
         _ => None,
@@ -419,7 +419,7 @@ async fn link_state_follows_path_migration_without_waiting_for_heartbeat() {
     let connected = with_timeout("connect over Bluetooth", pc.node.connect_bluetooth(link.addr)).await;
     assert_eq!(connected.unwrap(), phone_id);
     let path = wait_for(&mut pc, "the phone online over Bluetooth", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. } } if *device == phone_id => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. }, .. } if *device == phone_id => {
             Some(*path)
         }
         _ => None,
@@ -454,7 +454,7 @@ async fn link_state_follows_path_migration_without_waiting_for_heartbeat() {
     let mut nudged_at = tokio::time::Instant::now();
     loop {
         match tokio::time::timeout(Duration::from_millis(20), pc.events.recv()).await {
-            Ok(Ok(NodeEvent::LinkChanged { device, link })) if device == phone_id => match link {
+            Ok(Ok(NodeEvent::LinkChanged { device, link, .. })) if device == phone_id => match link {
                 LinkState::Online { path: ConnectionPath::Lan, .. } => break,
                 // An initial heartbeat RTT update before migration completes is fine.
                 LinkState::Online { path: ConnectionPath::Bluetooth, .. } => {}
@@ -508,7 +508,7 @@ async fn link_state_follows_path_migration_without_waiting_for_heartbeat() {
     link.set_delay(Duration::ZERO);
     phone.node.shutdown().await;
     wait_for(&mut pc, "the phone offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == phone_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == phone_id => Some(()),
         _ => None,
     })
     .await;
@@ -516,7 +516,7 @@ async fn link_state_follows_path_migration_without_waiting_for_heartbeat() {
     loop {
         let remaining = quiet_until.saturating_duration_since(tokio::time::Instant::now());
         match tokio::time::timeout(remaining, pc.events.recv()).await {
-            Ok(Ok(NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. } }))
+            Ok(Ok(NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. }, .. }))
                 if device == phone_id =>
             {
                 panic!("received LinkChanged Online ({path:?}) after the session ended")
@@ -673,7 +673,7 @@ async fn a_dropped_bluetooth_link_ends_the_session_instead_of_calling_it_the_lan
     let connected = with_timeout("connect over Bluetooth", pc.node.connect_bluetooth(link.addr)).await;
     assert_eq!(connected.unwrap(), phone_id);
     let path = wait_for(&mut pc, "the phone online", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. } } if *device == phone_id => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. }, .. } if *device == phone_id => {
             Some(*path)
         }
         _ => None,
@@ -688,7 +688,7 @@ async fn a_dropped_bluetooth_link_ends_the_session_instead_of_calling_it_the_lan
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
         match tokio::time::timeout(remaining, pc.events.recv()).await {
             Err(_) => panic!("the session on the dropped link stayed up"),
-            Ok(Ok(NodeEvent::LinkChanged { device, link })) if device == phone_id => match link {
+            Ok(Ok(NodeEvent::LinkChanged { device, link, .. })) if device == phone_id => match link {
                 LinkState::Offline { .. } | LinkState::Connecting => break,
                 // A round trip measured just before the cut.
                 LinkState::Online { path: ConnectionPath::Bluetooth, .. } => {}
@@ -734,7 +734,7 @@ async fn a_cable_plugged_in_under_a_bluetooth_link_moves_the_session_onto_it() {
     let connected = with_timeout("connect over Bluetooth", pc.node.connect_bluetooth(link.addr)).await;
     assert_eq!(connected.unwrap(), phone_id);
     let path = wait_for(&mut pc, "the phone online", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. } } if *device == phone_id => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. }, .. } if *device == phone_id => {
             Some(*path)
         }
         _ => None,
@@ -751,8 +751,7 @@ async fn a_cable_plugged_in_under_a_bluetooth_link_moves_the_session_onto_it() {
             Err(_) => panic!("the session on the replaced Bluetooth link stayed up"),
             Ok(Ok(NodeEvent::LinkChanged {
                 device,
-                link: LinkState::Offline { .. } | LinkState::Connecting,
-            })) if device == phone_id => {
+                link: LinkState::Offline { .. } | LinkState::Connecting, .. })) if device == phone_id => {
                 break;
             }
             Ok(Ok(_) | Err(tokio::sync::broadcast::error::RecvError::Lagged(_))) => {}
@@ -760,7 +759,7 @@ async fn a_cable_plugged_in_under_a_bluetooth_link_moves_the_session_onto_it() {
         }
     }
     let path = wait_for(&mut pc, "the phone back online", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. } } if *device == phone_id => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. }, .. } if *device == phone_id => {
             Some(*path)
         }
         _ => None,
@@ -798,7 +797,7 @@ async fn unplugging_usb_while_on_lan_keeps_the_session_and_returns_to_lan() {
     assert_eq!(connected.unwrap(), phone_id);
 
     wait_for(&mut pc, "pc online over usb", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. }, .. }
             if *device == phone_id =>
         {
             Some(())
@@ -807,7 +806,7 @@ async fn unplugging_usb_while_on_lan_keeps_the_session_and_returns_to_lan() {
     })
     .await;
     wait_for(&mut phone, "phone online over usb", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. } }
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path: ConnectionPath::Usb, .. }, .. }
             if *device == pc_id =>
         {
             Some(())
@@ -824,7 +823,7 @@ async fn unplugging_usb_while_on_lan_keeps_the_session_and_returns_to_lan() {
         loop {
             let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
             match tokio::time::timeout(remaining, dev.events.recv()).await {
-                Ok(Ok(NodeEvent::LinkChanged { device, link })) if device == peer => match link {
+                Ok(Ok(NodeEvent::LinkChanged { device, link, .. })) if device == peer => match link {
                     LinkState::Online { path: ConnectionPath::Lan, .. } => break,
                     LinkState::Online { path: ConnectionPath::Usb, .. } => {}
                     other => panic!("{side} dropped or hit unexpected link state on USB unplug: {other:?}"),
@@ -899,7 +898,7 @@ async fn quick_settings_work_over_bluetooth_and_a_network_change_keeps_the_link(
     let connected = with_timeout("connect over Bluetooth", pc.node.connect_bluetooth(link.addr)).await;
     assert_eq!(connected.unwrap(), phone_id);
     let path = wait_for(&mut pc, "the phone online", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. } } if *device == phone_id => {
+        NodeEvent::LinkChanged { device, link: LinkState::Online { path, .. }, .. } if *device == phone_id => {
             Some(*path)
         }
         _ => None,
@@ -944,7 +943,7 @@ async fn quick_settings_work_over_bluetooth_and_a_network_change_keeps_the_link(
             let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
             match tokio::time::timeout(remaining, pc.events.recv()).await {
                 Err(_) => break,
-                Ok(Ok(NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } }))
+                Ok(Ok(NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. }))
                     if device == phone_id =>
                 {
                     panic!("a network change on the {side} closed the Bluetooth link")

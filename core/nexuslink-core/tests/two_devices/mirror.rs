@@ -265,7 +265,7 @@ async fn mirror_open_waits_for_a_connection_that_is_coming_back() {
     // The PC drops off right after asking for the screen.
     pc.node.shutdown().await;
     wait_for(&mut phone, "pc offline", |e| match e {
-        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if *device == pc_id => Some(()),
+        NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if *device == pc_id => Some(()),
         _ => None,
     })
     .await;
@@ -538,7 +538,7 @@ async fn a_pc_that_restarts_and_dials_again_ends_what_the_phone_sent_its_old_app
     .await;
     while let Ok(event) = phone.events.try_recv() {
         assert!(
-            !matches!(event, NodeEvent::LinkChanged { device, link: LinkState::Offline { .. } } if device == pc_id),
+            !matches!(event, NodeEvent::LinkChanged { device, link: LinkState::Offline { .. }, .. } if device == pc_id),
             "a replacement, not an offline and a new session"
         );
     }

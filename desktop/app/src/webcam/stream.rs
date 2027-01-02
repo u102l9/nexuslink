@@ -583,7 +583,7 @@ pub fn on_event(event: &NodeEvent) {
                 core_host::host().hub.changed(Changes::WEBCAM);
             }
         }
-        NodeEvent::LinkChanged { device, link: nexuslink_core::LinkState::Offline { .. } }
+        NodeEvent::LinkChanged { device, link: nexuslink_core::LinkState::Offline { .. }, .. }
         | NodeEvent::DeviceRemoved(device) => {
             let changed = state(|s| {
                 if matches!(
